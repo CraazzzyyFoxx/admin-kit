@@ -8,7 +8,17 @@ const MAX_FIT_ROWS = 100;
 /** A resize settles before the page is refitted: in server mode every new size is a request. */
 const REFIT_DELAY_MS = 150;
 
+/** The nearest ancestor that scrolls vertically (an app shell's `main`), `null` when the window does. */
+function scrollingAncestor(element: HTMLElement): HTMLElement | null {
+  for (let el = element.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    if (/auto|scroll|overlay/.test(getComputedStyle(el).overflowY)) return el;
+  }
+  return null;
+}
+
 export interface TableScrollBoxOptions {
+  /** The box is capped to the viewport; `false` leaves it as tall as its rows (only horizontal scrolling stays). */
+  cap: boolean;
   /**
    * The box takes all the height left in the viewport, not only up to it: the
    * card ends at the viewport's bottom however few rows it holds.
@@ -31,7 +41,7 @@ export interface TableScrollBoxOptions {
  * different screens' headers and tabs, none of which would otherwise have to
  * know about it.
  */
-export function useTableScrollBox({ fill, fit: fitRows, rowEstimate, onRefit }: TableScrollBoxOptions) {
+export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefit }: TableScrollBoxOptions) {
   // The element is held twice on purpose: the state re-renders the table once
   // the box exists (the virtualiser needs it), while the box is only ever
   // measured and capped through the ref — state values are not for mutating.
@@ -55,6 +65,12 @@ export function useTableScrollBox({ fill, fit: fitRows, rowEstimate, onRefit }: 
     const card = cardRef.current;
     const scrollBox = scrollRef.current;
     if (!scrollElement || !scrollBox || !card) return;
+    if (!cap) {
+      scrollBox.style.maxHeight = "";
+      scrollBox.style.height = "";
+      return;
+    }
+    const scroller = scrollingAncestor(card);
     let frame = 0;
     let timer = 0;
     let settled = false;
@@ -82,16 +98,24 @@ export function useTableScrollBox({ fill, fit: fitRows, rowEstimate, onRefit }: 
       // cap returns — without that, every row the virtualiser measured threw
       // the user to the top.
       const { scrollTop, scrollLeft } = scrollBox;
+      const viewport = scroller ? scroller.clientHeight : window.innerHeight;
       scrollBox.style.maxHeight = "none";
-      scrollBox.style.height = `${window.innerHeight}px`;
+      scrollBox.style.height = `${viewport}px`;
       const cardRect = card.getBoundingClientRect();
       const chrome = cardRect.height - scrollBox.getBoundingClientRect().height;
-      const cardTop = cardRect.top + window.scrollY;
-      const below = Math.max(
-        0,
-        document.documentElement.scrollHeight - (cardRect.bottom + window.scrollY)
-      );
-      const height = `${Math.max(240, window.innerHeight - cardTop - chrome - below)}px`;
+      // Card edges and the page's extent in the scrolling container's content coordinates: its own
+      // padding below the card counts as content below, like the document's does for the window.
+      let cardTop = cardRect.top + window.scrollY;
+      let cardBottom = cardRect.bottom + window.scrollY;
+      let pageHeight = document.documentElement.scrollHeight;
+      if (scroller) {
+        const origin = scroller.getBoundingClientRect().top + scroller.clientTop - scroller.scrollTop;
+        cardTop = cardRect.top - origin;
+        cardBottom = cardRect.bottom - origin;
+        pageHeight = scroller.scrollHeight;
+      }
+      const below = Math.max(0, pageHeight - cardBottom);
+      const height = `${Math.max(240, viewport - cardTop - chrome - below)}px`;
       scrollBox.style.maxHeight = height;
       // Filled, the card ends at the viewport's bottom on every page, the last
       // one included, and the remainder under the last row stays inside it.
@@ -145,6 +169,7 @@ export function useTableScrollBox({ fill, fit: fitRows, rowEstimate, onRefit }: 
     // box itself never reports; the card reports toolbar/footer changes.
     // ponytail: headers collapsing above the card on a page that does not
     // overflow are not observed; add an observer on the page container if it shows.
+    if (scroller) observer?.observe(scroller);
     observer?.observe(scrollBox.firstElementChild ?? scrollBox);
     observer?.observe(card);
     return () => {
@@ -153,7 +178,7 @@ export function useTableScrollBox({ fill, fit: fitRows, rowEstimate, onRefit }: 
       if (frame) cancelAnimationFrame(frame);
       window.clearTimeout(timer);
     };
-  }, [scrollElement, fill, fitRows, rowEstimate]);
+  }, [scrollElement, cap, fill, fitRows, rowEstimate]);
 
   return { scrollElement, scrollRef, tableRef, cardRef, fittedRows };
 }

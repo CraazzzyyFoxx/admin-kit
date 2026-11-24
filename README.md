@@ -137,7 +137,10 @@ vi.mock("@craazzzyyfoxx/admin-kit/provider", async (importOriginal) => {
   its page to the viewport) and `pageSizeOptions` (default 10, 25, 50, 100). The pick is
   remembered per screen in localStorage; a link's `?per_page=` wins over it.
 - **One section of a page.** `fillViewport={false}`: the table is as tall as its rows instead of
-  taking the viewport's height, and offers no "Auto" page size.
+  taking the viewport's height (no vertical cap, only horizontal scrolling), and offers no "Auto"
+  page size.
+- **Where it fits.** The box is measured against the table's nearest scrolling container (an app
+  shell with an inner scrolling `main` works, its bottom padding included), the window otherwise.
 - **Paging.** Seven fixed page slots (the arrows never move), a "…" that opens a jump-to-page
   field, `‹ Page [n] of N ›` on phones. `[` / `]` page, Shift+`[` / `]` go to the ends (physical
   keys); the reader turns them off in the View menu, a screen turns them off with
