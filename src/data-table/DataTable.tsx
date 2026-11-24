@@ -387,6 +387,7 @@ export function DataTable<TData>({
       toggledGroups,
       hasExpandedDetail: Boolean(renderExpanded),
       isMobile,
+      scrolls: fillViewport,
       density,
       scrollElement
     });
@@ -734,7 +735,8 @@ export function DataTable<TData>({
                       className="border-t border-border/40 px-4 py-3"
                     >
                       <InfiniteScrollFooter
-                        root={scrollElement}
+                        // A section table's box does not scroll: the page does.
+                        root={fillViewport ? scrollElement : null}
                         loaded={pageRows.length}
                         total={safeTotal}
                         unit={rowUnit}

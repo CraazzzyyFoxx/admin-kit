@@ -8,7 +8,11 @@
   the card and the page scrolled by exactly that padding next to the table's own scrollbar.
 - `fillViewport={false}` no longer caps the scroll box's height. Why: 0.7.0 promised a table as
   tall as its rows, but the box was still capped to the viewport (240 px at least), so a section
-  below the first screen scrolled inside the page.
+  below the first screen scrolled inside the page. The sticky header therefore scrolls away with the
+  page on a long such table, and its body is no longer virtualised (the box does not scroll, so
+  windowing only costs); an infinite list watches the page for its end instead of the box.
+- An `overflow-y: auto` ancestor counts only if its content overflows it: Tailwind's
+  `overflow-x-auto` computes `overflow-y` to `auto` too, and such a container never scrolls.
 
 ## 0.7.0
 

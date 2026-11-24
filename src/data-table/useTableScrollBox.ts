@@ -70,7 +70,7 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
       scrollBox.style.height = "";
       return;
     }
-    const scroller = scrollingAncestor(card);
+    const candidate = scrollingAncestor(card);
     let frame = 0;
     let timer = 0;
     let settled = false;
@@ -98,9 +98,17 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
       // cap returns — without that, every row the virtualiser measured threw
       // the user to the top.
       const { scrollTop, scrollLeft } = scrollBox;
-      const viewport = scroller ? scroller.clientHeight : window.innerHeight;
+      let scroller = candidate;
+      let viewport = scroller ? scroller.clientHeight : window.innerHeight;
       scrollBox.style.maxHeight = "none";
       scrollBox.style.height = `${viewport}px`;
+      // `overflow-y` computes to `auto` on an `overflow-x` container and on an element with no
+      // height limit: only one whose stretched content overflows it is the page's scroller.
+      if (scroller && scroller.scrollHeight <= scroller.clientHeight) {
+        scroller = null;
+        viewport = window.innerHeight;
+        scrollBox.style.height = `${viewport}px`;
+      }
       const cardRect = card.getBoundingClientRect();
       const chrome = cardRect.height - scrollBox.getBoundingClientRect().height;
       // Card edges and the page's extent in the scrolling container's content coordinates: its own
@@ -169,7 +177,7 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
     // box itself never reports; the card reports toolbar/footer changes.
     // ponytail: headers collapsing above the card on a page that does not
     // overflow are not observed; add an observer on the page container if it shows.
-    if (scroller) observer?.observe(scroller);
+    if (candidate) observer?.observe(candidate);
     observer?.observe(scrollBox.firstElementChild ?? scrollBox);
     observer?.observe(card);
     return () => {

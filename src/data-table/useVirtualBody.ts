@@ -32,6 +32,8 @@ export interface VirtualBodyOptions<TData>
   /** `renderExpanded` was given, so an expanded row contributes a detail item. */
   hasExpandedDetail: boolean;
   isMobile: boolean;
+  /** The box scrolls vertically (`fillViewport`); a section table lays out in the page, where windowing only costs. */
+  scrolls: boolean;
   density: AdminTableDensity;
   scrollElement: HTMLElement | null;
 }
@@ -44,6 +46,7 @@ export function useVirtualBody<TData>({
   toggledGroups,
   hasExpandedDetail,
   isMobile,
+  scrolls,
   density,
   scrollElement
 }: VirtualBodyOptions<TData>) {
@@ -65,7 +68,7 @@ export function useVirtualBody<TData>({
     ];
   });
 
-  const virtualize = !isMobile && bodyItems.length > VIRTUALIZE_FROM;
+  const virtualize = scrolls && !isMobile && bodyItems.length > VIRTUALIZE_FROM;
   const virtualizer = useVirtualizer({
     count: bodyItems.length,
     getScrollElement: () => scrollElement,
