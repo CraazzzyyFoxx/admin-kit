@@ -550,7 +550,7 @@ export function DataTable<TData>({
   const loadError = isClientMode && error != null ? error : null;
   // A cursor feed loads its next page where the loaded rows end: inside the scroll box on
   // desktop, under the cards (the page scrolls) on a phone or in a section table.
-  const feedFooter = feed ? (
+  const feedFooter = isClientMode && feed ? (
     <InfiniteScrollFooter
       root={fillViewport && !isMobile ? scrollElement : null}
       loaded={pageRows.length}

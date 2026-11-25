@@ -140,4 +140,21 @@ describe("DataTable feed", () => {
     expect(screen.getByText("Row 2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Load more rows" })).toBeInTheDocument();
   });
+
+  it("is ignored in server mode: no feed footer, no fetchNextPage", async () => {
+    const feed = makeFeed();
+    renderWithProviders(
+      <DataTable<Row>
+        columns={columns}
+        initialPageSize={15}
+        queryKey={(page) => ["rows", page]}
+        queryFn={async () => ({ page: 1, per_page: 15, total: 1, results: makeRows(1) })}
+        feed={feed}
+      />
+    );
+
+    expect(await screen.findByText("Row 0")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more rows" })).toBeNull();
+    expect(feed.fetchNextPage).not.toHaveBeenCalled();
+  });
 });
