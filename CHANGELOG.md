@@ -1,6 +1,10 @@
 # Changelog
 
 ## 0.8.1
+- `useFilters(defs, { shallow })`: with `shallow`, filter writes go through the History API instead
+  of the router, as `useQueryParams` already allows (default off, unchanged). Why: in Next a filter
+  write through `router.replace` is an async transition, and a `DataTable` History write during it
+  makes Next drop the filter change; client-component list pages can opt in (Next 14.1+).
 - Fix: an Auto `DataTable` whose linked `?page=` looks past the end by the estimated page size shows
   the estimate's last page until its rows are measured (the URL keeps the linked page), then the
   linked page by the measured size. Why: with the page unrendered no row was ever measured, and

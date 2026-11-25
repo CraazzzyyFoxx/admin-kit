@@ -92,9 +92,13 @@ export function isFilterActive(value: FilterValue | undefined): boolean {
  * Changing any filter drops `page` and `id` — narrowing while on page 4 or
  * with row 8812 open otherwise strands the user on a page that no longer
  * exists, or an inspector for a row the new filter excludes.
+ *
+ * `shallow` writes the URL with the History API instead of the router (see `useQueryParams`):
+ * for a list page of client components, where `DataTable` writes the History API too and a router
+ * navigation still pending would be dropped by it. Off by default.
  */
-export function useFilters(defs: FilterDef[]): FilterState {
-  const { searchParams, setParams } = useQueryParams({ resetOnChange: ["page", "id"] });
+export function useFilters(defs: FilterDef[], { shallow }: { shallow?: boolean } = {}): FilterState {
+  const { searchParams, setParams } = useQueryParams({ resetOnChange: ["page", "id"], shallow });
 
   const search = searchParams?.toString() ?? "";
 
