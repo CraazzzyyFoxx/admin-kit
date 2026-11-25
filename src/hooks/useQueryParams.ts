@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
 import { useAdapter } from "../provider.js";
 
@@ -28,6 +28,13 @@ export interface UseQueryParamsOptions {
   shallow?: boolean;
 }
 
+// The query a write left pending, per pathname, with the rendered query it was built on. A second
+// write before the first navigation renders merges onto it instead of the stale rendered snapshot
+// (Next drops the first pending navigation when the second starts). Valid only while the rendered
+// query is still `from`; the effect below drops it the moment the rendered query changes.
+// shortcut: an intermediate commit of a superseded navigation drops the chain too, fine for chip-speed edits.
+const pending = new Map<string, { from: string; query: string }>();
+
 /**
  * The single URL-query writer for the public site.
  *
@@ -47,10 +54,16 @@ export function useQueryParams({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const rendered = searchParams?.toString() ?? "";
+
+  useEffect(() => {
+    if (pending.get(pathname)?.from !== rendered) pending.delete(pathname);
+  }, [pathname, rendered]);
 
   const setParams = useCallback(
     (updates: Record<string, QueryParamValue>) => {
-      const next = new URLSearchParams(searchParams?.toString() ?? "");
+      const last = pending.get(pathname);
+      const next = new URLSearchParams(last?.from === rendered ? last.query : rendered);
 
       const touchesNonReset = Object.keys(updates).some((key) => !resetOnChange.includes(key));
       if (touchesNonReset) {
@@ -68,6 +81,7 @@ export function useQueryParams({
       }
 
       const query = next.toString();
+      pending.set(pathname, { from: rendered, query });
       const url = query ? `${pathname}?${query}` : pathname;
       if (shallow) {
         if (mode === "push") window.history.pushState(null, "", url);
@@ -75,7 +89,7 @@ export function useQueryParams({
       } else if (mode === "push") router.push(url);
       else router.replace(url, { scroll: false });
     },
-    [mode, pathname, resetOnChange, router, searchParams, shallow]
+    [mode, pathname, rendered, resetOnChange, router, shallow]
   );
 
   return { searchParams, setParams };
