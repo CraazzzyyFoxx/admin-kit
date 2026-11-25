@@ -1,6 +1,7 @@
 // Auto page size fits twice at startup: by an estimated row height, then by the measured one when
 // the rows arrive. Neither moves a deep link's page; only a later real resize rebases it.
-import { act } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ColumnDef } from "@tanstack/react-table";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -73,5 +74,28 @@ describe("DataTable Auto page size at startup", () => {
     box = 216; // the window shrank: 7 rows fit, and the first visible row (15) is on page 3
     await refit(28.8)
     expect(page()).toBe("3");
+  });
+
+  it("returns to the linked page the estimate made look past the end", async () => {
+    window.history.replaceState(null, "", "/rows?page=3");
+    renderTable(20); // 12 per page by the estimate: two pages; 6 per page measured: four
+    await refit(0);
+    await refit(72);
+    expect(page()).toBe("3");
+  });
+
+  it("rebases on a density change after startup", async () => {
+    window.history.replaceState(null, "", "/rows?page=4");
+    renderTable(100);
+    await refit(0);
+    await refit(36); // measured: 12 per page, page 4 stays
+    expect(page()).toBe("4");
+
+    const user = userEvent.setup();
+    rowHeight = 48; // comfortable rows: 9 fit; the first visible row (36) is on page 5
+    await user.click(screen.getByRole("button", { name: "View" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Compact rows" }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+    expect(page()).toBe("5");
   });
 });

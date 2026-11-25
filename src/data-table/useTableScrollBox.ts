@@ -56,6 +56,11 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
   /** `undefined` until the first fit; `null` when the box has no layout to fit (a DOM without layout). */
   const [fittedRows, setFittedRows] = useState<number | null | undefined>(undefined);
   const fittedRef = useRef<number | null | undefined>(undefined);
+  // Whether a fit by real row heights has happened, for the table's whole life: the estimated first
+  // fit is replaced by the first measured one (a correction, not a resize), while a later restart
+  // of the observer (a density change) is a real change and must not count as startup.
+  const measuredRef = useRef(false);
+  const [fitMeasured, setFitMeasured] = useState(false);
   const onRefitRef = useRef(onRefit);
   useLayoutEffect(() => {
     onRefitRef.current = onRefit;
@@ -75,9 +80,6 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
     let timer = 0;
     let settled = false;
     let sawRows = false;
-    // The estimated first fit is replaced by the first measured one: a correction, not a resize,
-    // so a deep link's page must survive it.
-    let measured = false;
     // The smallest row seen so far, not just on this page: with `table-layout: auto` one more
     // row re-spreads the columns and can make every row taller, so a per-page minimum
     // flips the page size back and forth (18 ↔ 19 rows) forever.
@@ -162,8 +164,11 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
       // Fitted at once on mount and when real rows replace the estimate (the
       // first page arriving); every later change is a resize, and waits for it.
       const immediate = !settled || !sawRows;
-      const firstMeasured = rowHeights.length > 0 && !measured;
-      if (rowHeights.length > 0) measured = true;
+      const firstMeasured = rowHeights.length > 0 && !measuredRef.current;
+      if (firstMeasured) {
+        measuredRef.current = true;
+        setFitMeasured(true);
+      }
       settled = true;
       sawRows = rowHeights.length > 0;
       window.clearTimeout(timer);
@@ -193,5 +198,5 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
     };
   }, [scrollElement, cap, fill, fitRows, rowEstimate]);
 
-  return { scrollElement, scrollRef, tableRef, cardRef, fittedRows };
+  return { scrollElement, scrollRef, tableRef, cardRef, fittedRows, fitMeasured };
 }

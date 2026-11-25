@@ -201,7 +201,7 @@ export function DataTable<TData>({
   } = useTablePreferences(prefsKey, columns, defaultDensity);
   // Only the desktop table is fitted: a phone's card list has no box to fill.
   const autoFit = chosenPageSize === null && !isMobile;
-  const { scrollElement, scrollRef, tableRef, cardRef, fittedRows } = useTableScrollBox({
+  const { scrollElement, scrollRef, tableRef, cardRef, fittedRows, fitMeasured } = useTableScrollBox({
     cap: fillViewport,
     // An unpaged table fills too: three matching rows must not leave the card, and the inspector
     // beside it, ending halfway down the screen.
@@ -315,10 +315,13 @@ export function DataTable<TData>({
 
   useEffect(() => {
     // Not before the first page: with no total yet a deep link's `?page=4` would be clamped to 1.
+    // Nor before an Auto table has measured its rows: the estimated size may make the linked page
+    // look past the end, and the measured one can make it valid again.
+    if (autoFit && !fitMeasured && safeTotal > 0) return;
     if (!isInitialLoading && currentPage > totalPageCount) {
       setCurrentPage(totalPageCount);
     }
-  }, [isInitialLoading, currentPage, totalPageCount]);
+  }, [autoFit, fitMeasured, safeTotal, isInitialLoading, currentPage, totalPageCount]);
 
   const paged = !isInfinite && !showAll;
   const hotkeys =

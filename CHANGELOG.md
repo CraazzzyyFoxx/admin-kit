@@ -4,7 +4,8 @@
 - Fix: `DataTable` with Auto page size keeps a deep link's `?page=` through its startup fits.
   Why: the estimated-row-height fit was replaced by the measured one when the rows arrived, and
   that correction was treated as a window resize, rebasing `?page=2` to page 1 or 3. Only a real
-  resize after that rebases the page; a page past the last one is still clamped.
+  resize (or a density change) after that rebases the page. A page past the last one is clamped, but
+  only once the rows are measured, so an estimate cannot move the linked page.
 - Fix: `useQueryParams`/`useFilters` merge each write against the latest pending query, not only
   the rendered one. Why: two writes before the first navigation rendered (removing two filter
   chips quickly in Next, where the second navigation discards the first) both started from the
