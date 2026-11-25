@@ -76,12 +76,18 @@ describe("DataTable Auto page size at startup", () => {
     expect(page()).toBe("3");
   });
 
-  it("returns to the linked page the estimate made look past the end", async () => {
+  it("shows the last page that exists by the estimate meanwhile, then the linked page once measured", async () => {
     window.history.replaceState(null, "", "/rows?page=3");
     renderTable(20); // 12 per page by the estimate: two pages; 6 per page measured: four
     await refit(0);
+    // Provisional: nothing could render on page 3, so the estimate's last page is shown, the link kept.
+    expect(screen.getByRole("cell", { name: "Row 19" })).toBeInTheDocument();
+    expect(page()).toBe("3");
+
     await refit(72);
     expect(page()).toBe("3");
+    expect(screen.getByRole("cell", { name: "Row 12" })).toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "Row 18" })).toBeNull();
   });
 
   it("rebases on a density change after startup", async () => {

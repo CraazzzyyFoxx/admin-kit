@@ -1,6 +1,10 @@
 # Changelog
 
 ## 0.8.1
+- Fix: an Auto `DataTable` whose linked `?page=` looks past the end by the estimated page size shows
+  the estimate's last page until its rows are measured (the URL keeps the linked page), then the
+  linked page by the measured size. Why: with the page unrendered no row was ever measured, and
+  the table stayed empty.
 - Fix: `DataTable` keeps the `?page=` of a link or history entry that carries no filter. Why: the
   URL read and the URL write ran in the same commit, and the write still held the page-1 state of
   before the read, so it rewrote the URL without the page; the same went for a search read from the

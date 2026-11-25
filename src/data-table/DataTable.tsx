@@ -212,6 +212,13 @@ export function DataTable<TData>({
   });
   const pageSize =
     chosenPageSize ?? (autoFit ? fittedRows : null) ?? initialPageSize ?? DEFAULT_PAGE_SIZE;
+  // An Auto table sizes its page by an estimate until its rows are measured, and the estimate may
+  // make the linked page look past the end. The page shown meanwhile is the last one that exists by
+  // the estimate (`provisionalPage`); the linked one stays in the state and the URL, and is
+  // validated against the measured size. Without a layout to measure (`null`) the estimate stands.
+  const awaitingMeasure = autoFit && !fitMeasured && fittedRows !== null;
+  const [provisionalPage, setProvisionalPage] = useState<number | null>(null);
+  const viewPage = provisionalPage ?? currentPage;
   const [toolbarRef, narrowToolbar] = useNarrowToolbar();
 
   const { data, clientRows, isInitialLoading, isRefreshing, isPageLoading } = useAdminTableData({
@@ -221,7 +228,7 @@ export function DataTable<TData>({
     columns,
     isClientMode,
     isLoading,
-    page: currentPage,
+    page: viewPage,
     search: debouncedSearchValue,
     pageSize,
     pageSizeReady: !autoFit || fittedRows !== undefined,
@@ -268,7 +275,7 @@ export function DataTable<TData>({
     showAll,
     isInfinite,
     rowCount: data.total ?? 0,
-    page: currentPage,
+    page: viewPage,
     pageSize,
     setCurrentPage,
     setPageSize,
@@ -295,8 +302,8 @@ export function DataTable<TData>({
     new Set(chosenPageSize === null ? pageSizeOptions : [...pageSizeOptions, effectivePageSize])
   ).sort((a, b) => a - b);
   const totalPageCount = Math.max(1, Math.ceil(safeTotal / effectivePageSize));
-  const rangeStart = safeTotal > 0 ? (currentPage - 1) * effectivePageSize + 1 : 0;
-  const rangeEnd = safeTotal > 0 ? Math.min(currentPage * effectivePageSize, safeTotal) : 0;
+  const rangeStart = safeTotal > 0 ? (viewPage - 1) * effectivePageSize + 1 : 0;
+  const rangeEnd = safeTotal > 0 ? Math.min(viewPage * effectivePageSize, safeTotal) : 0;
   const pageRows = table.getRowModel().rows;
   // Server mode only holds the current page, so a row selected two pages back
   // would vanish from `bulkActions` while its checkbox state lived on. Remember
@@ -315,13 +322,15 @@ export function DataTable<TData>({
 
   useEffect(() => {
     // Not before the first page: with no total yet a deep link's `?page=4` would be clamped to 1.
-    // Nor before an Auto table has measured its rows: the estimated size may make the linked page
-    // look past the end, and the measured one can make it valid again.
-    if (autoFit && !fitMeasured && safeTotal > 0) return;
-    if (!isInitialLoading && currentPage > totalPageCount) {
-      setCurrentPage(totalPageCount);
+    if (isInitialLoading) return;
+    if (awaitingMeasure) {
+      if (safeTotal > 0 && currentPage > totalPageCount) setProvisionalPage(totalPageCount);
+      else if (currentPage <= totalPageCount) setProvisionalPage(null);
+      return;
     }
-  }, [autoFit, fitMeasured, safeTotal, isInitialLoading, currentPage, totalPageCount]);
+    setProvisionalPage(null);
+    if (currentPage > totalPageCount) setCurrentPage(totalPageCount);
+  }, [awaitingMeasure, safeTotal, isInitialLoading, currentPage, totalPageCount]);
 
   const paged = !isInfinite && !showAll;
   const hotkeys =
@@ -776,7 +785,7 @@ export function DataTable<TData>({
                         // Client mode already holds every row, so a batch appears in
                         // the same commit — there is no in-flight page to report.
                         isFetchingNextPage={false}
-                        fetchNextPage={() => setCurrentPage(currentPage + 1)}
+                        fetchNextPage={() => setCurrentPage(viewPage + 1)}
                       />
                     </TableCell>
                   </TableRow>
@@ -803,7 +812,7 @@ export function DataTable<TData>({
       {/* A fitted table keeps its footer while the first page loads: the fit measures it before the first request. */}
       {(safeTotal > 0 || (autoFit && isInitialLoading)) && paged ? (
         <DataPagination
-          page={currentPage}
+          page={viewPage}
           totalPages={totalPageCount}
           onPageChange={goToPage}
           pending={isPageLoading}
