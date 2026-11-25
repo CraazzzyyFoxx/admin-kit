@@ -36,6 +36,8 @@ export interface UseQueryParamsOptions {
 // base. Next cannot do that (a new transition cancels the superseded one); only browserAdapter on
 // very fast edits can. Upgrade to a chain of links if it is ever seen.
 // Likewise Back across a hash-only entry (same path and query) keeps the stale pending base: no rendered change to see.
+// And a shallow write ignores a pending router write from another writer on the page (it builds from the
+// address bar) and can resurrect a param that write removed: do not mix shallow and router writers on one page.
 const pending = new Map<string, { from: string; query: string }>();
 const mounted = new Map<string, number>();
 
