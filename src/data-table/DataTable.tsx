@@ -329,8 +329,9 @@ export function DataTable<TData>({
       return;
     }
     setProvisionalPage(null);
-    if (currentPage > totalPageCount) setCurrentPage(totalPageCount);
-  }, [awaitingMeasure, safeTotal, isInitialLoading, currentPage, totalPageCount]);
+    // Never against a placeholder: its total and page size are the previous request's.
+    if (!isPageLoading && currentPage > totalPageCount) setCurrentPage(totalPageCount);
+  }, [awaitingMeasure, safeTotal, isInitialLoading, isPageLoading, currentPage, totalPageCount]);
 
   const paged = !isInfinite && !showAll;
   const hotkeys =

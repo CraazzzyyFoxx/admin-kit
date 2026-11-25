@@ -90,6 +90,28 @@ describe("DataTable Auto page size at startup", () => {
     expect(screen.queryByRole("cell", { name: "Row 18" })).toBeNull();
   });
 
+  it("server mode: the placeholder of the previous size does not clamp the linked page", async () => {
+    window.history.replaceState(null, "", "/rows?page=3");
+    const all = makeRows(20);
+    renderWithProviders(
+      <DataTable<Row>
+        columns={columns}
+        columnsStorageKey="autofit"
+        queryKey={(p, search, size) => ["auto-server", p, search, size]}
+        queryFn={async (p, _search, size) => {
+          await new Promise((resolve) => setTimeout(resolve, 30));
+          return { page: p, per_page: size, total: all.length, results: all.slice((p - 1) * size, p * size) };
+        }}
+      />
+    );
+    await refit(0);
+    await refit(72); // 6 per page measured: page 3 exists, though the 12-per-page placeholder says two pages
+    await refit(72);
+
+    expect(page()).toBe("3");
+    expect(screen.getByRole("cell", { name: "Row 12" })).toBeInTheDocument();
+  });
+
   it("rebases on a density change after startup", async () => {
     window.history.replaceState(null, "", "/rows?page=4");
     renderTable(100);

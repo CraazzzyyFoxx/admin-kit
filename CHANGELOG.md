@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.8.1
+- Fix: a server-mode Auto `DataTable` no longer clamps the linked page against the previous
+  request's total and page size while the measured-size request loads.
 - `useFilters(defs, { shallow })`: with `shallow`, filter writes go through the History API instead
   of the router, as `useQueryParams` already allows (default off, unchanged). Why: in Next a filter
   write through `router.replace` is an async transition, and a `DataTable` History write during it
