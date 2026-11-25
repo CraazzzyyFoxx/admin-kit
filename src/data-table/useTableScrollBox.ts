@@ -28,7 +28,7 @@ export interface TableScrollBoxOptions {
   fit: boolean;
   /** Row height to fit by while no body row is rendered (loading, empty). */
   rowEstimate: number;
-  /** The fitted row count changed from one measured value to another; called in the same batch as the new count. */
+  /** The viewport was resized and the fitted row count changed; called in the same batch as the new count. */
   onRefit: (from: number, to: number) => void;
 }
 
@@ -75,16 +75,19 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
     let timer = 0;
     let settled = false;
     let sawRows = false;
+    // The estimated first fit is replaced by the first measured one: a correction, not a resize,
+    // so a deep link's page must survive it.
+    let measured = false;
     // The smallest row seen so far, not just on this page: with `table-layout: auto` one more
     // row re-spreads the columns and can make every row taller, so a per-page minimum
     // flips the page size back and forth (18 ↔ 19 rows) forever.
     let lineHeight = Infinity;
-    const commit = (rows: number | null) => {
+    const commit = (rows: number | null, resize = true) => {
       timer = 0;
       const from = fittedRef.current;
       if (from === rows) return;
       fittedRef.current = rows;
-      if (typeof from === "number" && typeof rows === "number") onRefitRef.current(from, rows);
+      if (resize && typeof from === "number" && typeof rows === "number") onRefitRef.current(from, rows);
       setFittedRows(rows);
     };
     const fit = () => {
@@ -159,12 +162,14 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
       // Fitted at once on mount and when real rows replace the estimate (the
       // first page arriving); every later change is a resize, and waits for it.
       const immediate = !settled || !sawRows;
+      const firstMeasured = rowHeights.length > 0 && !measured;
+      if (rowHeights.length > 0) measured = true;
       settled = true;
       sawRows = rowHeights.length > 0;
       window.clearTimeout(timer);
       timer = 0;
       if (rows === fittedRef.current) return;
-      if (immediate) commit(rows);
+      if (immediate) commit(rows, !firstMeasured);
       else timer = window.setTimeout(() => commit(rows), REFIT_DELAY_MS);
     };
     const schedule = () => {
