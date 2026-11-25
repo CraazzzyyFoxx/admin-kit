@@ -118,6 +118,12 @@ export function useAdminTableState<TData>({
    * exactly one render and cannot be wedged by a caller.
    */
   const pendingUrlFiltersRef = useRef<string | null>(null);
+  /**
+   * A URL read ran in this commit's effects: every state value this render holds predates it (the
+   * setters land a render later), so the write effect below must not write them back over the URL
+   * just read. Cleared by the effect at the end of the pass.
+   */
+  const urlReadThisPassRef = useRef(false);
   /** The next page change is the table refitting its page, not the reader paging: it replaces the history entry. */
   const replaceHistoryRef = useRef(false);
   const safeCurrentPage = Number.isFinite(currentPage) && currentPage > 0 ? currentPage : 1;
@@ -131,11 +137,14 @@ export function useAdminTableState<TData>({
   }, [initialPageSize]);
 
   useEffect(() => {
+    // The input already shows a search read from the URL while the debounce is yet to catch up:
+    // that lag is not a new search, and must not throw the linked page away.
+    if (searchValue === previousDebouncedSearchRef.current) return;
     if (previousDebouncedSearchRef.current !== debouncedSearchValue) {
       previousDebouncedSearchRef.current = debouncedSearchValue;
       setCurrentPage(1);
     }
-  }, [debouncedSearchValue]);
+  }, [searchValue, debouncedSearchValue]);
 
   useEffect(() => {
     if (previousPageSizeRef.current !== pageSize) {
@@ -207,6 +216,7 @@ export function useAdminTableState<TData>({
     };
 
     syncStateFromUrl();
+    urlReadThisPassRef.current = true;
     if (!inUrl) return;
     window.addEventListener("popstate", syncStateFromUrl);
     return () => window.removeEventListener("popstate", syncStateFromUrl);
@@ -214,7 +224,7 @@ export function useAdminTableState<TData>({
 
   // URL sync
   useEffect(() => {
-    if (!inUrl) return;
+    if (!inUrl || urlReadThisPassRef.current) return;
     if (pendingUrlFiltersRef.current !== null) {
       if (pendingUrlFiltersRef.current !== serializedFilters) return;
       pendingUrlFiltersRef.current = null;
@@ -225,7 +235,9 @@ export function useAdminTableState<TData>({
     const all = new URLSearchParams(window.location.search);
     const params = readScope(all, prefix);
     const prev = previousUrlStateRef.current;
-    const searchChanged = prev.search !== debouncedSearchValue;
+    // The input already shows the search the URL carries while the debounce is yet to catch up.
+    const urlSearch = searchValue === prev.search ? prev.search : debouncedSearchValue;
+    const searchChanged = prev.search !== urlSearch;
     const pageChanged = prev.page !== safeCurrentPage;
     const pageSizeChanged = prev.pageSize !== safePageSize;
     const sortChanged = prev.sortKey !== sortKey;
@@ -241,7 +253,7 @@ export function useAdminTableState<TData>({
     const currentFilters = serializeFilters(parseFiltersFromParams(filterSpecsRef.current, params));
 
     if (
-      currentSearch === debouncedSearchValue &&
+      currentSearch === urlSearch &&
       currentPageParam === safeCurrentPage &&
       currentPageSizeParam === safePageSize &&
       currentSortKey === sortKey &&
@@ -249,7 +261,7 @@ export function useAdminTableState<TData>({
     ) {
       previousUrlStateRef.current = {
         page: safeCurrentPage,
-        search: debouncedSearchValue,
+        search: urlSearch,
         pageSize: safePageSize,
         sortKey,
         filters: serializedFilters
@@ -257,7 +269,7 @@ export function useAdminTableState<TData>({
       return;
     }
 
-    if (debouncedSearchValue) params.set("search", debouncedSearchValue);
+    if (urlSearch) params.set("search", urlSearch);
     else params.delete("search");
     if (safeCurrentPage > 1) params.set("page", String(safeCurrentPage));
     else params.delete("page");
@@ -277,7 +289,7 @@ export function useAdminTableState<TData>({
 
     previousUrlStateRef.current = {
       page: safeCurrentPage,
-      search: debouncedSearchValue,
+      search: urlSearch,
       pageSize: safePageSize,
       sortKey,
       filters: serializedFilters
@@ -286,6 +298,7 @@ export function useAdminTableState<TData>({
     inUrl,
     prefix,
     safeCurrentPage,
+    searchValue,
     debouncedSearchValue,
     initialPageSize,
     safePageSize,
@@ -295,6 +308,10 @@ export function useAdminTableState<TData>({
     filters,
     serializedFilters
   ]);
+
+  useEffect(() => {
+    urlReadThisPassRef.current = false;
+  });
 
   /**
    * The fitted page size went from `from` rows to `to` (the viewport was

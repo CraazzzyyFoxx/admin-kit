@@ -1,6 +1,10 @@
 # Changelog
 
 ## 0.8.1
+- Fix: `DataTable` keeps the `?page=` of a link or history entry that carries no filter. Why: the
+  URL read and the URL write ran in the same commit, and the write still held the page-1 state of
+  before the read, so it rewrote the URL without the page; the same went for a search read from the
+  URL, whose debounce lagging behind the input reset the page to 1. A URL read is never written back.
 - Fix: `DataTable` with Auto page size keeps a deep link's `?page=` through its startup fits.
   Why: the estimated-row-height fit was replaced by the measured one when the rows arrived, and
   that correction was treated as a window resize, rebasing `?page=2` to page 1 or 3. Only a real
