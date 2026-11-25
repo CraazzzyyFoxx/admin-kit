@@ -35,6 +35,7 @@ export interface UseQueryParamsOptions {
 // shortcut: an intermediate navigation committing while a later write is pending loses the later
 // base. Next cannot do that (a new transition cancels the superseded one); only browserAdapter on
 // very fast edits can. Upgrade to a chain of links if it is ever seen.
+// Likewise Back across a hash-only entry (same path and query) keeps the stale pending base: no rendered change to see.
 const pending = new Map<string, { from: string; query: string }>();
 const mounted = new Map<string, number>();
 
