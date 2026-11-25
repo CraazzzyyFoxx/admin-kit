@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+- `DataTable` client mode takes `error` and `onRetry`: a failed fetch is said under the toolbar
+  (with the error's own message, status and request id, and a retry) instead of the empty state,
+  which claimed there was nothing; rows already loaded stay.
+- `DataTable` takes `feed` (`hasNextPage`, `isFetchingNextPage`, `fetchNextPage`, `isError`) for a
+  client table over a cursor feed: every loaded row renders, `paging` is ignored, and the footer
+  where the rows end (inside the scroll box; under the cards on a phone) loads the next page.
+- `DataTable` takes `defaultDensity` (`compact` by default, as before): a screen's row density
+  while the reader has saved no choice of their own.
+- `LoadErrorNote`: `onRetry` is optional; `showMessage` adds `describeError(error).message`.
+
 ## 0.7.1
 
 - `DataTable` measures the space below its card against the nearest scrolling ancestor (computed

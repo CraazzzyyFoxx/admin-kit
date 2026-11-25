@@ -3,6 +3,7 @@ import { useTranslations } from "../lib/intl.js";
 import { AlertCircle } from "lucide-react";
 
 import { ErrorDetails } from "./ErrorDetails.js";
+import { useDescribeError } from "../provider.js";
 import { Button } from "../ui/button.js";
 import { TONE_TEXT, type Tone } from "../ui/tone.js";
 import { cn } from "../lib/utils.js";
@@ -80,9 +81,19 @@ export function EmptyNote({
 export function LoadErrorNote({
   title,
   error,
-  onRetry
-}: Readonly<{ title?: string; /** The query's `error`: adds the HTTP status and a copyable request id. */ error?: unknown; onRetry: () => void }>) {
+  onRetry,
+  showMessage = false
+}: Readonly<{
+  title?: string;
+  /** The query's `error`: adds the HTTP status and a copyable request id. */
+  error?: unknown;
+  /** Without it the note offers no retry. */
+  onRetry?: () => void;
+  /** Also says `describeError(error).message`: for an API whose messages are written for the reader. */
+  showMessage?: boolean;
+}>) {
   const t = useTranslations("adminKit.common");
+  const describeError = useDescribeError();
   return (
     <div role="alert">
       <EmptyNote
@@ -90,12 +101,17 @@ export function LoadErrorNote({
         icon={AlertCircle}
         title={title ?? t("pageState.error.title")}
         action={
-          <Button variant="outline" size="sm" onClick={onRetry}>
-            {t("retry")}
-          </Button>
+          onRetry ? (
+            <Button variant="outline" size="sm" onClick={onRetry}>
+              {t("retry")}
+            </Button>
+          ) : undefined
         }
       >
         {t("pageState.error.description")}
+        {showMessage && error != null ? (
+          <p className="mt-1 text-foreground">{describeError(error).message}</p>
+        ) : null}
         <ErrorDetails error={error} />
       </EmptyNote>
     </div>

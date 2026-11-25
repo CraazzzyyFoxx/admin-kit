@@ -102,6 +102,14 @@ export interface DataTableProps<TData> {
   rows?: TData[];
   /** Client mode only: the caller's own fetch is still in flight. */
   isLoading?: boolean;
+  /**
+   * Client mode: the caller's fetch failed. The table says so — the error's own message and a
+   * retry — under its toolbar instead of its empty state; rows already loaded stay. Server mode
+   * ignores it (its failure is `useListFailed`'s).
+   */
+  error?: unknown;
+  /** Client mode: the refetch behind that failure's retry button. */
+  onRetry?: () => void;
 
   columns: ColumnDef<TData>[];
   /**
@@ -130,6 +138,19 @@ export interface DataTableProps<TData> {
   /** Translated plural noun for the rows in the infinite footer; the footer's own "rows" by default. */
   rowUnit?: string;
   /**
+   * Client mode over a cursor feed (`useInfiniteQuery`): `rows` holds every page loaded so far,
+   * every row is rendered (`paging` is ignored), and a footer where the loaded rows end (inside
+   * the scroll box; under the cards on a phone) loads the next page as the reader reaches it.
+   * Search and filters narrow only the loaded rows. `isError`: the last next-page fetch failed;
+   * the footer says so and its button retries.
+   */
+  feed?: {
+    hasNextPage: boolean;
+    isFetchingNextPage: boolean;
+    fetchNextPage: () => void;
+    isError?: boolean;
+  };
+  /**
    * Keyboard paging: `[` / `]` turn the page, Shift with them goes to the
    * first / last. On by default, with the reader's on/off switch in the View
    * menu; `false` turns it off for the screen (and drops the switch), an object
@@ -144,6 +165,11 @@ export interface DataTableProps<TData> {
    * to a single badge), where centring leaves the short cells floating.
    */
   cellAlign?: "top" | "middle";
+  /**
+   * Row density until the reader picks one in the "View" menu (their pick is one setting for
+   * every table, under `admin-table-density`, and always wins). Default `compact`.
+   */
+  defaultDensity?: "compact" | "comfortable";
 
   /**
    * Opaque identity of filters the caller owns (chips, scope selects) rather

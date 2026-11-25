@@ -118,7 +118,7 @@ vi.mock("@craazzzyyfoxx/admin-kit/provider", async (importOriginal) => {
 | Path | Holds |
 | --- | --- |
 | `@craazzzyyfoxx/admin-kit/data-table` | `DataTable`, `columnMeta`, `createKebabColumn`, filters, types (and `/data-table/<file>` for the rest) |
-| `@craazzzyyfoxx/admin-kit/kit/<name>` | `ConfirmDialog`, `EntityFormDialog`, `EmptyNote` (`LoadErrorNote`), `ErrorDetails`, `Clipboard`, `FilterBar`, `useFilters`, `ServerSearchCombobox`, `useSearchComboboxQuery`, `useUnsavedGuard`, `SaveBar` (`guardNavigation`, `onDirtyChange`) |
+| `@craazzzyyfoxx/admin-kit/kit/<name>` | `ConfirmDialog`, `EntityFormDialog`, `EmptyNote` (`LoadErrorNote`, optional `onRetry`, `showMessage`), `ErrorDetails`, `Clipboard`, `FilterBar`, `useFilters`, `ServerSearchCombobox`, `useSearchComboboxQuery`, `useUnsavedGuard`, `SaveBar` (`guardNavigation`, `onDirtyChange`) |
 | `@craazzzyyfoxx/admin-kit/ui/<name>` | The primitives the kit is built from, on shadcn's API (`button`, `select`, `dialog`, `popover`, `tooltip`, `table`, …) plus `data-pagination` and `infinite-scroll`. An app imports these instead of keeping its own copies, and themes them through `--admin-*`. `button` also has the `accent`, `positive`, `dashed` and `ghost-destructive` variants and the `inline`, `label` and `icon-toolbar` sizes; a disabled button keeps its pointer events, so a tooltip can say why; `card` is a bare surface (its header, content and footer pad themselves; the title uses the app's `text-heading`), and it and its title take `asChild`; `table` a `wrapperClassName`; `popover` `animate` and `PopoverClose`; `select`/`combobox` a `variant` (`surface`); `input` a `size` and `controlSurfaceClass`; `dialog` a `panel` variant plus `MODAL_SURFACE_CLASS`, `PANEL_CONTENT_CLASS` and `ModalCloseButton` for a sheet; `skeleton` a `text` variant; `spinner` a `label` that announces it (decorative without one); `tooltip` `TOOLTIP_DELAY`. |
 | `@craazzzyyfoxx/admin-kit/provider` | `AdminKitProvider`, `useDescribeError`, `useAdapter`, `browserAdapter`, `AdminKitAdapter` |
 | `@craazzzyyfoxx/admin-kit/next` | `nextAdapter` |
@@ -129,6 +129,8 @@ vi.mock("@craazzzyyfoxx/admin-kit/provider", async (importOriginal) => {
 
 - **Two data modes.** Server (`queryKey`/`queryFn`, one page per request) or client (`rows`,
   everything in memory: search, sort, filters and paging run locally).
+- **A failed fetch.** Client mode takes the caller's `error` and `onRetry`: the table says the failure (title, the error's message through `describeError`, status and request id) with a retry under its toolbar instead of its empty state; rows already loaded stay. Server mode: `useListFailed`.
+- **Cursor feed.** `feed={{ hasNextPage, isFetchingNextPage, fetchNextPage, isError }}` over a `useInfiniteQuery`: `rows` holds every page loaded so far, all of them render (`paging` is ignored), and a footer where they end loads the next page; a failed page is retried from that footer.
 - **URL is the state.** Page, search, page size, sort and column filters are mirrored into the
   query string and restored from it; back/forward works. `urlState="docs"` puts them under
   `docs.page`, `docs.sort`, … so two tables on one screen keep apart; `urlState={false}` keeps
@@ -152,7 +154,9 @@ vi.mock("@craazzzyyfoxx/admin-kit/provider", async (importOriginal) => {
   `meta`: `sticky`, `align`, `valign`, `ellipsis`, `nowrap`, `className`, `headerTooltip`,
   `onCell`, `filter`, `searchValue`.
 - **Rendering.** Sticky header in its own scroll box, virtualised body past 100 rows, grouped
-  rows (`groupRows`, `groupBy`, `groupsCollapsed`), expandable details, density, cards below `md`
+  rows (`groupRows`, `groupBy`, `groupsCollapsed`), expandable details, density (`defaultDensity`,
+  `compact` unless the screen says `comfortable`, until the reader picks one in the View menu; the
+  pick is one setting for every table), cards below `md`
   (`renderMobileCard`), search highlighting, `summary`, `framed={false}` inside another card.
 - **Row actions.** `createKebabColumn`, mirrored in the right-click / long-press menu.
 - **Toolbar.** Search and the screen's `FilterBar` (`toolbar`); one "View" menu (CSV, density,

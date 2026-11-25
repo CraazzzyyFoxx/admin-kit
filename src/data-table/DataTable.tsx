@@ -16,6 +16,7 @@ import { Card } from "../ui/card.js";
 import { Table, TableBody, TableCell, TableRow } from "../ui/table.js";
 import { Skeleton } from "../ui/skeleton.js";
 import { InfiniteScrollFooter } from "../ui/infinite-scroll.js";
+import { LoadErrorNote } from "../kit/EmptyNote.js";
 import { DataPagination, DEFAULT_PAGE_HOTKEYS } from "../ui/data-pagination.js";
 import { toast } from "sonner";
 import { useDescribeError, useAdapter } from "../provider.js";
@@ -102,6 +103,8 @@ export function DataTable<TData>({
   queryFn,
   rows,
   isLoading = false,
+  error,
+  onRetry,
   columns,
   searchPlaceholder,
   emptyMessage,
@@ -125,7 +128,9 @@ export function DataTable<TData>({
   paging = "pages",
   pageHotkeys,
   rowUnit,
+  feed,
   cellAlign = "middle",
+  defaultDensity,
   toolbar,
   toolbarLead,
   summary,
@@ -140,10 +145,10 @@ export function DataTable<TData>({
   const tTable = useTranslations("adminKit.table");
   const isClientMode = rows !== undefined;
   // Server mode has no accumulating query to grow, so it always paginates.
-  const isInfinite = isClientMode && paging === "infinite";
-  // Every row at once: the caller already holds the whole pool and wants no
-  // batching UI over it.
-  const showAll = isClientMode && paging === "all";
+  const isInfinite = isClientMode && paging === "infinite" && !feed;
+  // Every row at once: the caller already holds the whole pool (or every page
+  // of a feed so far) and wants no batching UI over it.
+  const showAll = isClientMode && (paging === "all" || feed !== undefined);
   // A screen that fixed no page size gets one fitted to the viewport ("Auto").
   const fitsViewport = fillViewport && initialPageSize === undefined && !isInfinite && !showAll;
   const pathname = useAdapter().usePathname();
@@ -193,7 +198,7 @@ export function DataTable<TData>({
     setColumnSizing,
     columnOrder,
     setColumnOrder
-  } = useTablePreferences(prefsKey, columns);
+  } = useTablePreferences(prefsKey, columns, defaultDensity);
   // Only the desktop table is fitted: a phone's card list has no box to fill.
   const autoFit = chosenPageSize === null && !isMobile;
   const { scrollElement, scrollRef, tableRef, cardRef, fittedRows } = useTableScrollBox({
@@ -541,6 +546,19 @@ export function DataTable<TData>({
     />
   );
 
+  // Said as a failure: an empty state under a failed fetch claims there is nothing.
+  const loadError = isClientMode && error != null ? error : null;
+  // A cursor feed loads its next page where the loaded rows end: inside the scroll box on
+  // desktop, under the cards (the page scrolls) on a phone or in a section table.
+  const feedFooter = feed ? (
+    <InfiniteScrollFooter
+      root={fillViewport && !isMobile ? scrollElement : null}
+      loaded={pageRows.length}
+      unit={rowUnit}
+      {...feed}
+    />
+  ) : null;
+
   const offPageSelected = selectedData.length - selectedOnPage;
   const clearSelection = () => setRowSelection({});
 
@@ -642,6 +660,12 @@ export function DataTable<TData>({
         }}
       />
 
+      {loadError !== null ? (
+        <div className="border-b border-admin px-4 py-3">
+          <LoadErrorNote error={loadError} onRetry={onRetry} showMessage />
+        </div>
+      ) : null}
+
       {/* ── TABLE ───────────────────────────────────────── */}
       {/* The previous result's rows, dimmed while the new page loads. */}
       <div
@@ -655,18 +679,21 @@ export function DataTable<TData>({
           })}
         </p>
         {isMobile ? (
-          pageRows.length > 0 ? (
-            <AdminTableMobileList
-              items={bodyItems}
-              visibleColumns={visibleColumns}
-              renderMobileCard={renderMobileCard}
-              inspectorId={inspectorId}
-              onRowClick={onRowClick}
-              onToggleGroup={toggleGroup}
-            />
-          ) : (
-            <div className="py-8 text-center">{emptyState}</div>
-          )
+          <>
+            {pageRows.length > 0 ? (
+              <AdminTableMobileList
+                items={bodyItems}
+                visibleColumns={visibleColumns}
+                renderMobileCard={renderMobileCard}
+                inspectorId={inspectorId}
+                onRowClick={onRowClick}
+                onToggleGroup={toggleGroup}
+              />
+            ) : loadError !== null ? null : (
+              <div className="py-8 text-center">{emptyState}</div>
+            )}
+            {feedFooter ? <div className="border-t border-admin px-4 py-3">{feedFooter}</div> : null}
+          </>
         ) : (
           // The table scrolls in its own box so the header can stick and the
           // body can be virtualised; the box's height is measured to fill the
@@ -706,12 +733,14 @@ export function DataTable<TData>({
                     </TableRow>
                   ))
                 ) : bodyItems.length === 0 ? (
-                  // Not a row: right-click keeps the browser's menu instead of the row menu.
-                  <TableRow onContextMenu={(event) => event.stopPropagation()}>
-                    <TableCell colSpan={bodyColumnCount} className="py-8 text-center">
-                      {emptyState}
-                    </TableCell>
-                  </TableRow>
+                  loadError !== null ? null : (
+                    // Not a row: right-click keeps the browser's menu instead of the row menu.
+                    <TableRow onContextMenu={(event) => event.stopPropagation()}>
+                      <TableCell colSpan={bodyColumnCount} className="py-8 text-center">
+                        {emptyState}
+                      </TableCell>
+                    </TableRow>
+                  )
                 ) : virtualize ? (
                   <>
                     {padTop > 0 ? <tr aria-hidden style={{ height: padTop }} /> : null}
@@ -746,6 +775,19 @@ export function DataTable<TData>({
                         isFetchingNextPage={false}
                         fetchNextPage={() => setCurrentPage(currentPage + 1)}
                       />
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+                {feedFooter ? (
+                  <TableRow
+                    className="hover:bg-transparent"
+                    onContextMenu={(event) => event.stopPropagation()}
+                  >
+                    <TableCell
+                      colSpan={bodyColumnCount}
+                      className="border-t border-border/40 px-4 py-3"
+                    >
+                      {feedFooter}
                     </TableCell>
                   </TableRow>
                 ) : null}

@@ -11,12 +11,17 @@ export type AdminTableDensity = "comfortable" | "compact";
 /**
  * Per-user table preferences. Widths and order are per screen (the caller's
  * `columnsStorageKey`, falling back to the route); density and the paging
- * hotkeys are one setting everywhere.
+ * hotkeys are one setting everywhere. `defaultDensity` is the screen's density
+ * while the reader has saved none.
  */
-export function useTablePreferences<TData>(prefsKey: string, columns: ColumnDef<TData>[]) {
+export function useTablePreferences<TData>(
+  prefsKey: string,
+  columns: ColumnDef<TData>[],
+  defaultDensity: AdminTableDensity = "compact"
+) {
   const [density, setDensity] = useLocalStorageState<AdminTableDensity>(
     "admin-table-density",
-    "compact"
+    defaultDensity
   );
   const [pageHotkeys, setPageHotkeys] = useLocalStorageState("admin-table-page-hotkeys", true);
   const [columnSizing, setColumnSizing] = useLocalStorageState<ColumnSizingState>(

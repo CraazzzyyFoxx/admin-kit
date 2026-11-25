@@ -1,6 +1,6 @@
 {
   "name": "@craazzzyyfoxx/admin-kit",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Admin list table, pagination and form kit for React apps (Next.js or plain) on shadcn/ui and Tailwind 4",
   "license": "MIT",
   "type": "module",
