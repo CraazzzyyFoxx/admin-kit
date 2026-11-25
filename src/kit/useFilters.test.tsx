@@ -36,6 +36,7 @@ afterEach(() => {
 
 describe("useFilters shallow", () => {
   it("writes through the History API, without the router, and still resets page and id", () => {
+    window.history.replaceState(null, "", "/filters?status=a&page=3&id=9");
     const history = vi.spyOn(window.history, "replaceState");
     mount(true);
 
@@ -43,6 +44,16 @@ describe("useFilters shallow", () => {
 
     expect(history).toHaveBeenLastCalledWith(null, "", "/filters?status=b");
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("builds from the address bar, which a native history write has already moved", () => {
+    window.history.replaceState(null, "", "/filters?status=a&other=1"); // useSearchParams has not caught up
+    const history = vi.spyOn(window.history, "replaceState");
+    mount(true);
+
+    act(() => filters.set("status", "b"));
+
+    expect(history).toHaveBeenLastCalledWith(null, "", "/filters?status=b&other=1");
   });
 
   it("goes through the router by default", () => {

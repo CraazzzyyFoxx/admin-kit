@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.8.1
+- Fix: a `shallow` `useQueryParams`/`useFilters` write builds from the address bar, which native
+  history writes update at once, not from `useSearchParams`, which Next syncs later; the pending
+  query merge stays for router writes.
 - Fix: editing the search box before the debounce has settled on a search read from the URL no
   longer drops that search from the URL or resets the page early; the URL and the page follow a
   debounced search only once it is the latest input.

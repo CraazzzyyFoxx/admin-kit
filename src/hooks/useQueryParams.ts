@@ -81,7 +81,13 @@ export function useQueryParams({
   const setParams = useCallback(
     (updates: Record<string, QueryParamValue>) => {
       const last = pending.get(pathname);
-      const base = last?.from === rendered ? last.query : rendered;
+      // A shallow write is native history: the address bar is current at once, while
+      // `useSearchParams` lags (Next syncs it in a transition) and the pending map is for the router.
+      const base = shallow
+        ? window.location.search.slice(1)
+        : last?.from === rendered
+          ? last.query
+          : rendered;
       const next = new URLSearchParams(base);
 
       const touchesNonReset = Object.keys(updates).some((key) => !resetOnChange.includes(key));
@@ -101,7 +107,7 @@ export function useQueryParams({
 
       const query = next.toString();
       // A no-op write changes nothing, and browserAdapter re-renders on it with an unchanged snapshot.
-      if (query !== base) pending.set(pathname, { from: rendered, query });
+      if (!shallow && query !== base) pending.set(pathname, { from: rendered, query });
       const url = query ? `${pathname}?${query}` : pathname;
       if (shallow) {
         if (mode === "push") window.history.pushState(null, "", url);
