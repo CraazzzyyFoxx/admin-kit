@@ -60,4 +60,23 @@ describe("useQueryParams pending writes", () => {
 
     expect(lastUrl().toString()).toBe("e=5");
   });
+
+  it("keeps the pending chain when an intermediate navigation commits", () => {
+    rendered = "x=1&y=2&z=3";
+    const view = mount();
+    act(() => {
+      api.setParams({ x: null });
+      api.setParams({ y: null });
+    });
+
+    rendered = "y=2&z=3"; // the first navigation rendered; the second is still pending
+    view.rerender(
+      <AdminKitProvider adapter={adapter}>
+        <Probe />
+      </AdminKitProvider>
+    );
+    act(() => api.setParams({ z: null }));
+
+    expect(replace).toHaveBeenLastCalledWith("/q", { scroll: false });
+  });
 });

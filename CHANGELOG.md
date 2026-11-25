@@ -4,8 +4,8 @@
 - Fix: `useQueryParams`/`useFilters` merge each write against the latest pending query, not only
   the rendered one. Why: two writes before the first navigation rendered (removing two filter
   chips quickly in Next, where the second navigation discards the first) both started from the
-  same snapshot, so the first edit was lost. The pending query is dropped as soon as the rendered
-  query changes.
+  same snapshot, so the first edit was lost. The pending chain survives an intermediate navigation committing and is dropped once
+  its last query renders or a foreign query (Back) does.
 
 ## 0.8.0
 - `DataTable` client mode takes `error` and `onRetry`: a failed fetch is said under the toolbar

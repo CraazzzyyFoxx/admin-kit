@@ -28,12 +28,12 @@ export interface UseQueryParamsOptions {
   shallow?: boolean;
 }
 
-// The query a write left pending, per pathname, with the rendered query it was built on. A second
-// write before the first navigation renders merges onto it instead of the stale rendered snapshot
-// (Next drops the first pending navigation when the second starts). Valid only while the rendered
-// query is still `from`; the effect below drops it the moment the rendered query changes.
-// shortcut: an intermediate commit of a superseded navigation drops the chain too, fine for chip-speed edits.
-const pending = new Map<string, { from: string; query: string }>();
+// Per pathname, the chain of queries writes produced: the rendered one they started from, then each
+// write's result. A write made before the previous navigation renders merges onto the chain's last
+// query instead of the stale rendered snapshot (Next drops a pending navigation when the next
+// starts). The chain stays valid while the rendered query is one of its links; the effect below
+// trims committed links and drops the chain once the last one rendered or a foreign query (Back) did.
+const pending = new Map<string, string[]>();
 
 /**
  * The single URL-query writer for the public site.
@@ -57,13 +57,17 @@ export function useQueryParams({
   const rendered = searchParams?.toString() ?? "";
 
   useEffect(() => {
-    if (pending.get(pathname)?.from !== rendered) pending.delete(pathname);
+    const chain = pending.get(pathname);
+    if (!chain) return;
+    const at = chain.lastIndexOf(rendered);
+    if (at < 0 || at === chain.length - 1) pending.delete(pathname);
+    else pending.set(pathname, chain.slice(at));
   }, [pathname, rendered]);
 
   const setParams = useCallback(
     (updates: Record<string, QueryParamValue>) => {
-      const last = pending.get(pathname);
-      const next = new URLSearchParams(last?.from === rendered ? last.query : rendered);
+      const chain = pending.get(pathname)?.includes(rendered) ? pending.get(pathname)! : [rendered];
+      const next = new URLSearchParams(chain[chain.length - 1]);
 
       const touchesNonReset = Object.keys(updates).some((key) => !resetOnChange.includes(key));
       if (touchesNonReset) {
@@ -81,7 +85,7 @@ export function useQueryParams({
       }
 
       const query = next.toString();
-      pending.set(pathname, { from: rendered, query });
+      pending.set(pathname, [...chain, query]);
       const url = query ? `${pathname}?${query}` : pathname;
       if (shallow) {
         if (mode === "push") window.history.pushState(null, "", url);
