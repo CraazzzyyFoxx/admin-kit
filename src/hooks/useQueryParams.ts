@@ -28,12 +28,18 @@ export interface UseQueryParamsOptions {
   shallow?: boolean;
 }
 
-// Per pathname, the chain of queries writes produced: the rendered one they started from, then each
-// write's result. A write made before the previous navigation renders merges onto the chain's last
-// query instead of the stale rendered snapshot (Next drops a pending navigation when the next
-// starts). The chain stays valid while the rendered query is one of its links; the effect below
-// trims committed links and drops the chain once the last one rendered or a foreign query (Back) did.
-const pending = new Map<string, string[]>();
+// The query a write left pending, per pathname, with the rendered query it was built on. A second
+// write before the first navigation renders merges onto it instead of the stale rendered snapshot
+// (Next drops the first pending navigation when the second starts). It lives only while the
+// rendered query is still `from` and a hook instance is mounted on the pathname.
+// shortcut: an intermediate navigation committing while a later write is pending loses the later
+// base. Next cannot do that (a new transition cancels the superseded one); only browserAdapter on
+// very fast edits can. Upgrade to a chain of links if it is ever seen.
+const pending = new Map<string, { from: string; query: string }>();
+const mounted = new Map<string, number>();
+
+/** Test only: how many pathnames hold a pending query. */
+export const pendingCount = () => pending.size;
 
 /**
  * The single URL-query writer for the public site.
@@ -56,18 +62,26 @@ export function useQueryParams({
   const searchParams = useSearchParams();
   const rendered = searchParams?.toString() ?? "";
 
+  // The last instance leaving a pathname takes its pending query along, so a later visit never revives it.
   useEffect(() => {
-    const chain = pending.get(pathname);
-    if (!chain) return;
-    const at = chain.lastIndexOf(rendered);
-    if (at < 0 || at === chain.length - 1) pending.delete(pathname);
-    else pending.set(pathname, chain.slice(at));
+    mounted.set(pathname, (mounted.get(pathname) ?? 0) + 1);
+    return () => {
+      const left = (mounted.get(pathname) ?? 1) - 1;
+      if (left > 0) return void mounted.set(pathname, left);
+      mounted.delete(pathname);
+      pending.delete(pathname);
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    if (pending.get(pathname)?.from !== rendered) pending.delete(pathname);
   }, [pathname, rendered]);
 
   const setParams = useCallback(
     (updates: Record<string, QueryParamValue>) => {
-      const chain = pending.get(pathname)?.includes(rendered) ? pending.get(pathname)! : [rendered];
-      const next = new URLSearchParams(chain[chain.length - 1]);
+      const last = pending.get(pathname);
+      const base = last?.from === rendered ? last.query : rendered;
+      const next = new URLSearchParams(base);
 
       const touchesNonReset = Object.keys(updates).some((key) => !resetOnChange.includes(key));
       if (touchesNonReset) {
@@ -85,7 +99,8 @@ export function useQueryParams({
       }
 
       const query = next.toString();
-      pending.set(pathname, [...chain, query]);
+      // A no-op write changes nothing, and browserAdapter re-renders on it with an unchanged snapshot.
+      if (query !== base) pending.set(pathname, { from: rendered, query });
       const url = query ? `${pathname}?${query}` : pathname;
       if (shallow) {
         if (mode === "push") window.history.pushState(null, "", url);
