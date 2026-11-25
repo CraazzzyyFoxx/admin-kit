@@ -137,9 +137,9 @@ export function useAdminTableState<TData>({
   }, [initialPageSize]);
 
   useEffect(() => {
-    // The input already shows a search read from the URL while the debounce is yet to catch up:
-    // that lag is not a new search, and must not throw the linked page away.
-    if (searchValue === previousDebouncedSearchRef.current) return;
+    // Only a debounced value that is the latest input is a settled search: before that it is the
+    // value from before a URL read (or an older keystroke), not a change.
+    if (debouncedSearchValue !== searchValue) return;
     if (previousDebouncedSearchRef.current !== debouncedSearchValue) {
       previousDebouncedSearchRef.current = debouncedSearchValue;
       setCurrentPage(1);
@@ -235,8 +235,8 @@ export function useAdminTableState<TData>({
     const all = new URLSearchParams(window.location.search);
     const params = readScope(all, prefix);
     const prev = previousUrlStateRef.current;
-    // The input already shows the search the URL carries while the debounce is yet to catch up.
-    const urlSearch = searchValue === prev.search ? prev.search : debouncedSearchValue;
+    // The URL follows a debounced search only once it is the latest input.
+    const urlSearch = debouncedSearchValue === searchValue ? debouncedSearchValue : prev.search;
     const searchChanged = prev.search !== urlSearch;
     const pageChanged = prev.page !== safeCurrentPage;
     const pageSizeChanged = prev.pageSize !== safePageSize;

@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.8.1
+- Fix: editing the search box before the debounce has settled on a search read from the URL no
+  longer drops that search from the URL or resets the page early; the URL and the page follow a
+  debounced search only once it is the latest input.
 - Fix: a server-mode Auto `DataTable` no longer clamps the linked page against the previous
   request's total and page size while the measured-size request loads.
 - `useFilters(defs, { shallow })`: with `shallow`, filter writes go through the History API instead

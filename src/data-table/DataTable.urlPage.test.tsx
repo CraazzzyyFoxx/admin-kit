@@ -1,5 +1,6 @@
 // A link or a history entry carrying only `?page=N` (no filter, search or sort) opens on that page and keeps it.
 import { act, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ColumnDef } from "@tanstack/react-table";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
@@ -72,5 +73,21 @@ describe("DataTable page in the URL", () => {
     await settle();
 
     expect(written()).toEqual([]);
+  });
+
+  it("keeps the hydrated search and page while the reader edits before the debounce settles", async () => {
+    openUrl("/links?page=2&search=Row");
+    renderWithProviders(
+      <DataTable<Row> rows={rows} columns={columns} initialPageSize={10} columnsStorageKey="url-page" searchPlaceholder="Find" />
+    );
+    await userEvent.setup().type(screen.getByLabelText("Find"), " ");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+    expect(written()).toEqual([]);
+    expect(page()).toBe("2");
+
+    await settle(); // settled: a new search narrows, so page 1 and the new search are written
+    expect(new URLSearchParams(window.location.search).get("search")).toBe("Row ");
+    expect(page()).toBeNull();
   });
 });
