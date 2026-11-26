@@ -208,6 +208,18 @@ export interface DataTableProps<TData> {
 
   /** Detail panel revealed by the leading chevron. */
   renderExpanded?: (row: Row<TData>) => React.ReactNode;
+  /**
+   * The rows whose details are open, by `getRowId`. Given, the screen owns the state: the table
+   * asks through `onExpandedChange` instead of opening a row itself. Absent, the table keeps it.
+   */
+  expanded?: Record<string, boolean>;
+  /** The next open rows, after a chevron press (on the table and on phone cards). */
+  onExpandedChange?: (expanded: Record<string, boolean>) => void;
+  /**
+   * Scrolls this row into the middle of the view, once per id (or when it first appears on the
+   * current page), in a virtualised body too. Null clears it, so the same id can be asked again.
+   */
+  scrollToRowId?: string | null;
 
   /**
    * Splits the current page into labelled groups, each preceded by a header

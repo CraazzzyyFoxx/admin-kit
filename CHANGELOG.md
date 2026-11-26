@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+- `DataTable` takes `expanded` and `onExpandedChange`: a screen opens a row's details itself
+  (a link to one record) and keeps them in its own state. Without `expanded` the table keeps it,
+  as before.
+- `renderExpanded` reaches the cards below `md`: a card gets the same chevron, and its details
+  open under it. Why: on a phone a row with details had no way to show them.
+- Fix: new `rows` (a refetch) no longer fold the open rows (`autoResetExpanded: false`).
+- `DataTable` takes `scrollToRowId`: the row is scrolled into the middle of the view once per
+  id, in a virtualised body too, where it may not be rendered yet.
+
 ## 0.8.1
 - Fix: a `shallow` `useQueryParams`/`useFilters` write builds from the address bar, which native
   history writes update at once, not from `useSearchParams`, which Next syncs later; the pending

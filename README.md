@@ -154,7 +154,7 @@ vi.mock("@craazzzyyfoxx/admin-kit/provider", async (importOriginal) => {
   `meta`: `sticky`, `align`, `valign`, `ellipsis`, `nowrap`, `className`, `headerTooltip`,
   `onCell`, `filter`, `searchValue`.
 - **Rendering.** Sticky header in its own scroll box, virtualised body past 100 rows, grouped
-  rows (`groupRows`, `groupBy`, `groupsCollapsed`), expandable details, density (`defaultDensity`,
+  rows (`groupRows`, `groupBy`, `groupsCollapsed`), expandable details (`renderExpanded`, controlled by `expanded`/`onExpandedChange`, on phone cards too), `scrollToRowId`, density (`defaultDensity`,
   `compact` unless the screen says `comfortable`, until the reader picks one in the View menu; the
   pick is one setting for every table), cards below `md`
   (`renderMobileCard`), search highlighting, `summary`, `framed={false}` inside another card.

@@ -121,6 +121,9 @@ export function DataTable<TData>({
   enableRowSelection,
   bulkActions,
   renderExpanded,
+  expanded,
+  onExpandedChange,
+  scrollToRowId,
   groupRows,
   groupsCollapsed,
   groupBy,
@@ -271,6 +274,8 @@ export function DataTable<TData>({
     getRowId,
     enableRowSelection,
     renderExpanded,
+    expanded,
+    onExpandedChange,
     isClientMode,
     showAll,
     isInfinite,
@@ -409,6 +414,26 @@ export function DataTable<TData>({
       density,
       scrollElement
     });
+  // Once per id, as soon as its row is in the render list; cleared with the id, so it can be asked again.
+  const scrolledToRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (scrollToRowId == null) {
+      scrolledToRef.current = null;
+      return;
+    }
+    if (scrolledToRef.current === scrollToRowId) return;
+    const index = bodyItems.findIndex((item) => item.kind === "row" && item.row.id === scrollToRowId);
+    if (index < 0) return;
+    scrolledToRef.current = scrollToRowId;
+    if (virtualize) {
+      virtualizer.scrollToIndex(index, { align: "center" });
+      return;
+    }
+    // Found by attribute: a row id is free text, and a selector would need escaping.
+    [...(cardRef.current?.querySelectorAll<HTMLElement>("[data-row-id]") ?? [])]
+      .find((element) => element.dataset.rowId === scrollToRowId)
+      ?.scrollIntoView({ block: "center" });
+  });
   // Roving tabindex: one row is in the Tab order, arrows move between the rest.
   // Only the two rows whose `tabbable` flips repaint when focus moves.
   // A row folded away with its group is not on screen to take the Tab stop.
@@ -698,6 +723,7 @@ export function DataTable<TData>({
                 items={bodyItems}
                 visibleColumns={visibleColumns}
                 renderMobileCard={renderMobileCard}
+                renderExpanded={renderExpanded}
                 inspectorId={inspectorId}
                 onRowClick={onRowClick}
                 onToggleGroup={toggleGroup}

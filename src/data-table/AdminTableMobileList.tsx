@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useTranslations } from "../lib/intl.js";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { flexRender, type Column, type Row } from "@tanstack/react-table";
 
 import { cn } from "../lib/utils.js";
@@ -9,6 +10,7 @@ import { GroupHeader } from "./body-rows.js";
 import { ADMIN_ACTION_COLUMN_ID, readColumnMeta } from "./columns.js";
 import type { BodyItem } from "./useVirtualBody.js";
 import { RowButton } from "../ui/row-button.js";
+import { Button } from "../ui/button.js";
 
 /**
  * Below `md` a wide table either scrolls sideways past the point of use or
@@ -18,12 +20,13 @@ import { RowButton } from "../ui/row-button.js";
  * icon or a badge (`meta.align: "center"`, the convention for both) leads the
  * card beside the other two: as a line of its own it sat alone above them,
  * centred like its table cell. Group headers fold here as they do in the table;
- * expanded details have no card form.
+ * a row with `renderExpanded` gets the table's chevron and its details open under its card.
  */
 export function AdminTableMobileList<TData>({
   items,
   visibleColumns,
   renderMobileCard,
+  renderExpanded,
   inspectorId,
   onRowClick,
   onToggleGroup
@@ -31,11 +34,13 @@ export function AdminTableMobileList<TData>({
   items: BodyItem<TData>[];
   visibleColumns: Column<TData, unknown>[];
   renderMobileCard?: (row: Row<TData>) => React.ReactNode;
+  renderExpanded?: (row: Row<TData>) => React.ReactNode;
   inspectorId?: string | null;
   onRowClick?: (row: Row<TData>) => void;
   onToggleGroup: (key: string) => void;
 }>) {
   const t = useTranslations("adminKit.table");
+  const tDetails = useTranslations("adminKit.dataTable");
   const cardColumns = visibleColumns
     .filter((column) => column.id !== ADMIN_ACTION_COLUMN_ID)
     .slice(0, 3);
@@ -81,12 +86,28 @@ export function AdminTableMobileList<TData>({
         return (
           <li
             key={row.id}
+            data-row-id={row.id}
             aria-current={row.id === inspectorId ? "true" : undefined}
             className={cn(
-              "group flex items-start gap-2 border-b border-border/30 px-4 py-3 last:border-b-0",
+              "group flex flex-wrap items-start gap-2 border-b border-border/30 px-4 py-3 last:border-b-0",
               row.id === inspectorId && "bg-primary/10"
             )}
           >
+            {renderExpanded ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={row.getToggleExpandedHandler()}
+                aria-expanded={row.getIsExpanded()}
+                aria-label={
+                  row.getIsExpanded() ? tDetails("collapseDetails") : tDetails("expandDetails")
+                }
+                className="-m-1 shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                {row.getIsExpanded() ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
+              </Button>
+            ) : null}
             {onRowClick ? (
               <RowButton
                 onClick={() => onRowClick(row)}
@@ -101,6 +122,9 @@ export function AdminTableMobileList<TData>({
               <div className="shrink-0">
                 {flexRender(actionCell.column.columnDef.cell, actionCell.getContext())}
               </div>
+            ) : null}
+            {renderExpanded && row.getIsExpanded() ? (
+              <div className="basis-full">{renderExpanded(row)}</div>
             ) : null}
           </li>
         );

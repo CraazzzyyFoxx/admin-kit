@@ -23,7 +23,7 @@ import type { DataTableProps } from "./types.js";
 export interface AdminTableOptions<TData>
   extends Pick<
     DataTableProps<TData>,
-    "columns" | "getRowId" | "enableRowSelection" | "renderExpanded"
+    "columns" | "getRowId" | "enableRowSelection" | "renderExpanded" | "expanded" | "onExpandedChange"
   > {
   data: TData[];
   isClientMode: boolean;
@@ -56,6 +56,8 @@ export function useAdminTable<TData>({
   getRowId,
   enableRowSelection,
   renderExpanded,
+  expanded,
+  onExpandedChange,
   isClientMode,
   showAll,
   isInfinite,
@@ -73,6 +75,8 @@ export function useAdminTable<TData>({
   visibility
 }: AdminTableOptions<TData>) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [ownExpanded, setOwnExpanded] = useState<Record<string, boolean>>({});
+  const openRows = expanded ?? ownExpanded;
 
   // Header filters are query params in server mode and TanStack column filters
   // in client mode, keyed by the column that declared them. Memoised: a fresh
@@ -112,6 +116,14 @@ export function useAdminTable<TData>({
     getPaginationRowModel: isClientMode ? getPaginationRowModel() : undefined,
     getExpandedRowModel: renderExpanded ? getExpandedRowModel() : undefined,
     getRowCanExpand: renderExpanded ? () => true : undefined,
+    // New `rows` (a refetch) must not fold what the reader opened.
+    autoResetExpanded: false,
+    onExpandedChange: (updater) => {
+      // `true` ("all open") is TanStack's own shorthand; this table only ever writes a record.
+      const next = (typeof updater === "function" ? updater(openRows) : updater) as Record<string, boolean>;
+      if (expanded === undefined) setOwnExpanded(next);
+      onExpandedChange?.(next);
+    },
     enableRowSelection: enableRowSelection,
     // Shift+click stacks sorts in client mode; server mode takes one column.
     enableMultiSort: isClientMode,
@@ -137,6 +149,7 @@ export function useAdminTable<TData>({
     autoResetPageIndex: false,
     state: {
       sorting,
+      expanded: openRows,
       rowSelection,
       columnSizing,
       columnOrder,
