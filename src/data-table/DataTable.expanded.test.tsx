@@ -75,4 +75,12 @@ describe("DataTable expanded rows", () => {
     renderWithProviders(<DataTable<Row> columns={columns} rows={rows(5)} getRowId={(r) => String(r.id)} scrollToRowId="2" />);
     expect((scroll.mock.contexts[0] as HTMLElement).getAttribute("data-row-id")).toBe("2");
   });
+
+  it("scrolls a virtualised body once its scroll box exists", () => {
+    // happy-dom has no layout: the scroll box's `scrollTo` is what the virtualiser reaches for.
+    const scrollTo = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", { value: scrollTo, configurable: true });
+    renderWithProviders(<DataTable<Row> columns={columns} rows={rows(150)} paging="all" getRowId={(r) => String(r.id)} scrollToRowId="120" />);
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "auto" })); // the virtualiser's scrollToIndex; its first call is the bare `{ top }` of mounting
+  });
 });

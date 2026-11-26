@@ -424,6 +424,8 @@ export function DataTable<TData>({
     if (scrolledToRef.current === scrollToRowId) return;
     const index = bodyItems.findIndex((item) => item.kind === "row" && item.row.id === scrollToRowId);
     if (index < 0) return;
+    // The virtualiser has no scroll box until the render after the table mounts: ask again then.
+    if (virtualize && !scrollElement) return;
     scrolledToRef.current = scrollToRowId;
     if (virtualize) {
       virtualizer.scrollToIndex(index, { align: "center" });
