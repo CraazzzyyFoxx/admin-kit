@@ -18,6 +18,8 @@ export const ru: typeof en = {
       "clearFilters": "Сбросить фильтры",
       "collapseDetails": "Свернуть подробности",
       "expandDetails": "Развернуть подробности",
+      "expandRow": "Развернуть: {label}",
+      "collapseRow": "Свернуть: {label}",
       "selectRow": "Выбрать строку {id}",
       "selectVisibleRows": "Выбрать все видимые строки",
       "sortPriority": "Приоритет сортировки {index}",

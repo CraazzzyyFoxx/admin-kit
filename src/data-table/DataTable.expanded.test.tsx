@@ -76,6 +76,54 @@ describe("DataTable expanded rows", () => {
     expect((scroll.mock.contexts[0] as HTMLElement).getAttribute("data-row-id")).toBe("2");
   });
 
+  it("names the chevron by the row", async () => {
+    renderWithProviders(<DataTable<Row> columns={columns} rows={rows(2)} getRowId={(r) => String(r.id)}
+      renderExpanded={detail} rowLabel={(r) => r.name} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Expand Row 1" }));
+    expect(screen.getByRole("button", { name: "Collapse Row 1" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Expand Row 0" })).toBeInTheDocument();
+  });
+
+  it("names the chevron by the row on a phone card", () => {
+    phone();
+    renderWithProviders(<DataTable<Row> columns={columns} rows={rows(2)} getRowId={(r) => String(r.id)}
+      renderExpanded={detail} rowLabel={(r) => r.name} />);
+    expect(screen.getByRole("button", { name: "Expand Row 1" })).toBeInTheDocument();
+  });
+
+  it("tells the screen once the row is scrolled to", () => {
+    vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    const onScrolledToRow = vi.fn();
+    const { rerender } = renderWithProviders(<DataTable<Row> columns={columns} rows={rows(5)}
+      getRowId={(r) => String(r.id)} scrollToRowId="3" onScrolledToRow={onScrolledToRow} />);
+    expect(onScrolledToRow).toHaveBeenCalledTimes(1);
+    expect(onScrolledToRow).toHaveBeenCalledWith("3");
+    rerender(<DataTable<Row> columns={columns} rows={[...rows(5)]} getRowId={(r) => String(r.id)}
+      scrollToRowId="3" onScrolledToRow={onScrolledToRow} />);
+    expect(onScrolledToRow).toHaveBeenCalledTimes(1);
+  });
+
+  it("grows the opened detail unless motion is reduced", () => {
+    const animate = vi.fn(() => ({}));
+    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true });
+    try {
+      const open = () => renderWithProviders(<DataTable<Row> columns={columns} rows={rows(2)}
+        getRowId={(r) => String(r.id)} renderExpanded={detail} expanded={{ "1": true }} />);
+      const first = open();
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(first.container.querySelector("[data-slot=row-detail]")).not.toBeNull();
+      first.unmount();
+      vi.spyOn(window, "matchMedia").mockImplementation(
+        (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener: () => {},
+          removeEventListener: () => {} }) as unknown as MediaQueryList
+      );
+      open();
+      expect(animate).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "animate");
+    }
+  });
+
   it("scrolls a virtualised body once its scroll box exists", () => {
     // happy-dom has no layout: the scroll box's `scrollTo` is what the virtualiser reaches for.
     const scrollTo = vi.fn();

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo } from "react";
+import React, { memo, useEffect, useRef } from "react";
 import { useTranslations } from "../lib/intl.js";
 import type { Row } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -41,6 +41,7 @@ export interface SharedRowProps<TData> {
   hasLeadingColumn: boolean;
   enableRowSelection: boolean;
   hasExpandedDetail: boolean;
+  rowLabel?: (row: TData) => string;
   hasRowAction: boolean;
   rowHintId: string;
   /** Tooltip of every row: says a double-click opens it, where it does. */
@@ -139,6 +140,37 @@ export interface BodyItemContext<TData> {
 }
 
 /**
+ * An opened row's details, growing from nothing as they mount. The detail is only mounted while
+ * open, so closing is instant.
+ * shortcut: closing is instant (the row unmounts), animate it once a detail row stays mounted while closing
+ */
+export function RowDetail({ children }: Readonly<{ children: React.ReactNode }>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof element.animate !== "function") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Clipped only while it grows, so focus rings and popovers inside are not cut off afterwards.
+    element.style.overflow = "hidden";
+    const animation = element.animate(
+      [
+        { height: "0px", opacity: 0 },
+        { height: `${element.scrollHeight}px`, opacity: 1 }
+      ],
+      { duration: 150, easing: "ease-out" }
+    );
+    animation.onfinish = animation.oncancel = () => {
+      element.style.overflow = "";
+    };
+  }, []);
+  return (
+    <div ref={ref} data-slot="row-detail">
+      {children}
+    </div>
+  );
+}
+
+/**
  * A group's header: the fold button (chevron, label, row count) and, outside it, the group's
  * `actions`. Narrow, the actions wrap under the button instead of crushing the label.
  * shortcut: in a table wider than its box the actions sit at the far, scrolled-off edge; pin the header to the scroll box once a grouped table scrolls sideways.
@@ -234,7 +266,7 @@ export function renderBodyItem<TData>(
         colSpan={ctx.shared.layout.bodyColumnCount}
         className="border-b border-border/30 bg-muted/10 px-4 py-4"
       >
-        {ctx.renderExpanded?.(item.row)}
+        <RowDetail>{ctx.renderExpanded?.(item.row)}</RowDetail>
       </TableCell>
     </TableRow>
   );

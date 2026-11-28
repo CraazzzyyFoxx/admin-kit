@@ -6,7 +6,8 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { flexRender, type Column, type Row } from "@tanstack/react-table";
 
 import { cn } from "../lib/utils.js";
-import { GroupHeader } from "./body-rows.js";
+import { GroupHeader, RowDetail } from "./body-rows.js";
+import { expandLabel } from "./body-cells.js";
 import { ADMIN_ACTION_COLUMN_ID, readColumnMeta } from "./columns.js";
 import type { BodyItem } from "./useVirtualBody.js";
 import { RowButton } from "../ui/row-button.js";
@@ -27,6 +28,7 @@ export function AdminTableMobileList<TData>({
   visibleColumns,
   renderMobileCard,
   renderExpanded,
+  rowLabel,
   inspectorId,
   onRowClick,
   onToggleGroup
@@ -35,6 +37,7 @@ export function AdminTableMobileList<TData>({
   visibleColumns: Column<TData, unknown>[];
   renderMobileCard?: (row: Row<TData>) => React.ReactNode;
   renderExpanded?: (row: Row<TData>) => React.ReactNode;
+  rowLabel?: (row: TData) => string;
   inspectorId?: string | null;
   onRowClick?: (row: Row<TData>) => void;
   onToggleGroup: (key: string) => void;
@@ -100,9 +103,11 @@ export function AdminTableMobileList<TData>({
                 size="icon-sm"
                 onClick={row.getToggleExpandedHandler()}
                 aria-expanded={row.getIsExpanded()}
-                aria-label={
-                  row.getIsExpanded() ? tDetails("collapseDetails") : tDetails("expandDetails")
-                }
+                aria-label={expandLabel(
+                  (key, values) => tDetails(key as never, values as never),
+                  row.getIsExpanded(),
+                  rowLabel?.(row.original)
+                )}
                 className="-m-1 shrink-0 text-muted-foreground hover:text-foreground"
               >
                 {row.getIsExpanded() ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
@@ -124,7 +129,9 @@ export function AdminTableMobileList<TData>({
               </div>
             ) : null}
             {renderExpanded && row.getIsExpanded() ? (
-              <div className="basis-full">{renderExpanded(row)}</div>
+              <div className="basis-full">
+                <RowDetail>{renderExpanded(row)}</RowDetail>
+              </div>
             ) : null}
           </li>
         );

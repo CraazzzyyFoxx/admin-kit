@@ -34,9 +34,18 @@ export interface LeadingCellContext<TData> {
   cellAlign: "top" | "middle";
   enableRowSelection: boolean;
   hasExpandedDetail: boolean;
+  rowLabel?: (row: TData) => string;
   selected: boolean;
   expanded: boolean;
   handlers: RowHandlers<TData>;
+}
+
+type Translate = (key: string, values?: Record<string, unknown>) => string;
+
+/** The chevron's name: by the row when the screen names it, the same on every row when not. */
+export function expandLabel(t: Translate, expanded: boolean, label: string | undefined) {
+  if (label === undefined) return t(expanded ? "collapseDetails" : "expandDetails");
+  return t(expanded ? "collapseRow" : "expandRow", { label });
 }
 
 /** The narrow first column: expand chevron and/or selection checkbox. */
@@ -49,6 +58,7 @@ export function renderLeadingCell<TData>(
     cellAlign,
     enableRowSelection,
     hasExpandedDetail,
+    rowLabel,
     selected,
     expanded,
     handlers
@@ -78,7 +88,7 @@ export function renderLeadingCell<TData>(
             size="icon-sm"
             onClick={row.getToggleExpandedHandler()}
             aria-expanded={expanded}
-            aria-label={expanded ? i18n("collapseDetails") : i18n("expandDetails")}
+            aria-label={expandLabel(i18n, expanded, rowLabel?.(row.original))}
             className="-m-1 shrink-0 text-muted-foreground hover:text-foreground"
           >
             {expanded ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}

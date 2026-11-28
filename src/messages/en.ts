@@ -17,6 +17,8 @@ export const en = {
       "clearFilters": "Clear filters",
       "collapseDetails": "Collapse details",
       "expandDetails": "Expand details",
+      "expandRow": "Expand {label}",
+      "collapseRow": "Collapse {label}",
       "selectRow": "Select row {id}",
       "selectVisibleRows": "Select visible selectable rows",
       "sortPriority": "Sort priority {index}",

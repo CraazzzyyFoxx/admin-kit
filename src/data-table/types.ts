@@ -220,6 +220,13 @@ export interface DataTableProps<TData> {
    * current page), in a virtualised body too. Null clears it, so the same id can be asked again.
    */
   scrollToRowId?: string | null;
+  /** Called once per id, right after the table scrolls to `scrollToRowId`. */
+  onScrolledToRow?: (id: string) => void;
+  /**
+   * The row's name for its chevron: "Expand <name>" instead of the same "Expand details" on every
+   * row. Keep it stable (`useCallback`): a new function repaints every row.
+   */
+  rowLabel?: (row: TData) => string;
 
   /**
    * Splits the current page into labelled groups, each preceded by a header

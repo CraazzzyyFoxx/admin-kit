@@ -124,6 +124,8 @@ export function DataTable<TData>({
   expanded,
   onExpandedChange,
   scrollToRowId,
+  onScrolledToRow,
+  rowLabel,
   groupRows,
   groupsCollapsed,
   groupBy,
@@ -429,12 +431,14 @@ export function DataTable<TData>({
     scrolledToRef.current = scrollToRowId;
     if (virtualize) {
       virtualizer.scrollToIndex(index, { align: "center" });
+      onScrolledToRow?.(scrollToRowId);
       return;
     }
     // Found by attribute: a row id is free text, and a selector would need escaping.
     [...(cardRef.current?.querySelectorAll<HTMLElement>("[data-row-id]") ?? [])]
       .find((element) => element.dataset.rowId === scrollToRowId)
       ?.scrollIntoView({ block: "center" });
+    onScrolledToRow?.(scrollToRowId);
   });
   // Roving tabindex: one row is in the Tab order, arrows move between the rest.
   // Only the two rows whose `tabbable` flips repaint when focus moves.
@@ -552,6 +556,7 @@ export function DataTable<TData>({
     hasLeadingColumn,
     enableRowSelection: Boolean(enableRowSelection),
     hasExpandedDetail: Boolean(renderExpanded),
+    rowLabel,
     hasRowAction,
     rowHintId,
     rowTitle: onRowDoubleClick ? t("doubleClickHint") : undefined,
@@ -726,6 +731,7 @@ export function DataTable<TData>({
                 visibleColumns={visibleColumns}
                 renderMobileCard={renderMobileCard}
                 renderExpanded={renderExpanded}
+                rowLabel={rowLabel}
                 inspectorId={inspectorId}
                 onRowClick={onRowClick}
                 onToggleGroup={toggleGroup}
