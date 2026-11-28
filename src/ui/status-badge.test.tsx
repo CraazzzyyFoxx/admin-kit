@@ -8,7 +8,9 @@ describe("StatusBadge", () => {
   it("shows the text beside an aria-hidden icon", () => {
     const { container } = render(<StatusBadge tone="danger">error</StatusBadge>);
     expect(screen.getByText("error")).toBeTruthy();
-    expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    const svg = container.querySelector("svg");
+    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+    expect(svg?.classList.contains("lucide-circle-x")).toBe(true);
   });
 
   it("takes the tone's tint and drops the icon when told", () => {
