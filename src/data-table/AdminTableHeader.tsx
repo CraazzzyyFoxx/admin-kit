@@ -83,6 +83,9 @@ export function AdminTableHeader<TData>({
                 style={layout.stickyLeft.size > 0 ? { left: 0 } : undefined}
                 data-sticky={layout.stickyLeft.size > 0 ? "left" : undefined}
               >
+                <span className="sr-only">
+                  {t(enableRowSelection ? "selectColumn" : "expandColumn")}
+                </span>
                 {enableRowSelection ? (
                   <Checkbox
                     checked={

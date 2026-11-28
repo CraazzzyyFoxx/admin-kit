@@ -22,6 +22,8 @@ export const ru: typeof en = {
       "collapseRow": "Свернуть: {label}",
       "selectRow": "Выбрать строку {id}",
       "selectVisibleRows": "Выбрать все видимые строки",
+      "selectColumn": "Выбор",
+      "expandColumn": "Раскрыть",
       "sortPriority": "Приоритет сортировки {index}",
       "sortHint": "Нажмите для сортировки, Shift+клик — для добавления второй сортировки",
       "sort": "Сортировка",

@@ -21,6 +21,8 @@ export const en = {
       "collapseRow": "Collapse {label}",
       "selectRow": "Select row {id}",
       "selectVisibleRows": "Select visible selectable rows",
+      "selectColumn": "Select",
+      "expandColumn": "Expand",
       "sortPriority": "Sort priority {index}",
       "sortHint": "Click to sort, Shift+click to add a second sort",
       "sort": "Sort",
