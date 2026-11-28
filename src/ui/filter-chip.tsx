@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { outlineSurfaceClass } from "./button.js";
 import { StatusDot } from "./status-dot.js";
-import { TONE_HUE, TONE_TINT } from "./tone.js";
+import { TONE_HUE } from "./tone.js";
 import { cn } from "../lib/utils.js";
 
 export interface FilterChipProps
@@ -31,14 +31,22 @@ const CHIP_CLASS =
   "inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 text-caption font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
 
 /**
+ * On: the hue is the rim and a 12% wash, the text is `foreground`. The hue as text (`TONE_TINT`)
+ * read 4.36:1 on its own wash in light and 3.25:1 in dark for a stock blue primary, below 4.5:1.
+ */
+const ACTIVE_CLASS =
+  "border border-[color:color-mix(in_srgb,var(--tone-hue)_55%,transparent)] bg-[color:color-mix(in_srgb,var(--tone-hue)_12%,transparent)] text-foreground";
+
+/**
  * The single filter chip: a real `<button>` with
  * `aria-pressed`, so Enter/Space work and assistive technology reads which
  * filter is on.
  *
  * At rest it wears the outline button's surface (`outlineSurfaceClass`): a chip
  * is pressed, so it sits raised beside the buttons and select triggers of its
- * row, not sunk like the search field. On, it takes the tone tint over primary or
- * `accent`. `data-slot` is the hook a page-scoped stylesheet sizes it by.
+ * row, not sunk like the search field. On, it takes a rim and a 12% wash of primary or `accent`,
+ * with the text in `foreground` (the hue as text did not reach 4.5:1). `data-slot` is the hook a
+ * page-scoped stylesheet sizes it by.
  */
 export const FilterChip = React.forwardRef<HTMLButtonElement, FilterChipProps>(
   ({ active = false, count, dotColor, accent, className, style, children, ...props }, ref) => (
@@ -50,7 +58,7 @@ export const FilterChip = React.forwardRef<HTMLButtonElement, FilterChipProps>(
       className={cn(
         CHIP_CLASS,
         active
-          ? cn("border", TONE_TINT, accent ? undefined : TONE_HUE.accent)
+          ? cn(ACTIVE_CLASS, accent ? undefined : TONE_HUE.accent)
           : cn(
               outlineSurfaceClass,
               "disabled:hover:border-admin-control disabled:hover:bg-admin-raised"
@@ -68,7 +76,7 @@ export const FilterChip = React.forwardRef<HTMLButtonElement, FilterChipProps>(
           className={cn(
             "rounded-sm px-1.5 py-px font-admin-data text-label",
             active
-              ? "bg-[color:color-mix(in_srgb,var(--tone-hue)_16%,transparent)] text-[color:var(--tone-hue)]"
+              ? "bg-[color:color-mix(in_srgb,var(--tone-hue)_16%,transparent)] text-foreground"
               : "bg-admin-chip text-admin-faint"
           )}
         >
