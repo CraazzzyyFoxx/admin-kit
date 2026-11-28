@@ -131,6 +131,9 @@ export const ru: typeof en = {
       "discardDescription": "В форме есть несохранённые изменения. Если вы уйдёте сейчас, они будут потеряны.",
       "discardConfirm": "Отменить и уйти"
     },
+    "countdown": {
+      "expired": "истёк"
+    },
     "errors": {
       "status": "HTTP {status}",
       "requestId": "ID запроса"

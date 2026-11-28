@@ -130,6 +130,9 @@ export const en = {
       "discardDescription": "You have unsaved changes in this form. Leave now and the current edits will be lost.",
       "discardConfirm": "Discard and leave"
     },
+    "countdown": {
+      "expired": "expired"
+    },
     "errors": {
       "status": "HTTP {status}",
       "requestId": "Request ID"

@@ -3,6 +3,10 @@
 ## 0.10.0
 - `ui/status-badge`: tone + icon + text, one badge for every status. Why: apps drew status as bare
   coloured text.
+- `kit/Countdown` (`m:ss`, warning under two minutes, "expired" at zero), `useNow`, and
+  `kit/dates` (`formatTimeRu`, `formatDayRu`, `formatDateTimeRu`: «Сегодня», «Вчера, 27 ноя»,
+  «31 дек 2025», by the browser's calendar day). Why: apps hand-rolled timers and `Intl` gives
+  «нояб.».
 
 ## 0.9.0
 - `DataTable` takes `expanded` and `onExpandedChange`: a screen opens a row's details itself
