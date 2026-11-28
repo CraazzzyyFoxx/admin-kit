@@ -3,6 +3,7 @@
 import * as React from "react";
 import { cn } from "../lib/utils.js";
 import { type VariantProps } from "class-variance-authority";
+import { Spinner } from "./spinner.js";
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 
 import { buttonVariants } from "./button.js";
@@ -131,15 +132,26 @@ function AlertDialogAction({
   className,
   variant = "default",
   size = "default",
+  loading = false,
+  disabled,
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
-  Pick<VariantProps<typeof buttonVariants>, "variant" | "size">) {
+  Pick<VariantProps<typeof buttonVariants>, "variant" | "size"> & {
+    /** Busy: disabled, `aria-busy`, a spinner before the label (the `Button` `loading`). */
+    loading?: boolean;
+  }) {
   return (
     <AlertDialogPrimitive.Action
       data-slot="alert-dialog-action"
       className={cn(buttonVariants({ variant, size }), className)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
-    />
+    >
+      {loading ? <Spinner data-icon="inline-start" /> : null}
+      {children}
+    </AlertDialogPrimitive.Action>
   );
 }
 

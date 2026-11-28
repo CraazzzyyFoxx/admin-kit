@@ -9,7 +9,6 @@ import { ConfirmDialog } from "./ConfirmDialog.js";
 import { useUnsavedGuard } from "./useUnsavedGuard.js";
 import { Button } from "../ui/button.js";
 import { Card } from "../ui/card.js";
-import { Spinner } from "../ui/spinner.js";
 
 export interface SaveBarProps {
   /** The bar shows only while this is true: there is something to save. */
@@ -112,8 +111,7 @@ export function SaveBar({
         <Button type="button" variant="outline" size="sm" onClick={onDiscard} disabled={saving}>
           {t("discard")}
         </Button>
-        <Button type="button" size="sm" onClick={onSave} disabled={saving}>
-          {saving ? <Spinner /> : null}
+        <Button type="button" size="sm" onClick={onSave} loading={saving}>
           {primaryLabel ?? t("save")}
         </Button>
       </Card>

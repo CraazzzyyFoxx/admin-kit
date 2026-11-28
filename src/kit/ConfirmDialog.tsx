@@ -18,7 +18,6 @@ import { Input } from "../ui/input.js";
 import { Label } from "../ui/label.js";
 import { TONE_TEXT } from "../ui/tone.js";
 import { cn } from "../lib/utils.js";
-import { Spinner } from "../ui/spinner.js";
 
 type ConfirmTone = "danger" | "warning" | "neutral";
 
@@ -125,12 +124,12 @@ export function ConfirmDialog({
               event.preventDefault();
               void onConfirm();
             }}
-            disabled={pending || confirmDisabled || !typedOk}
+            disabled={confirmDisabled || !typedOk}
+            loading={pending}
             // `destructive` is the solid-button role; `danger` is its text tone
             // (see the comment on the tone scales in `globals.css`).
             variant={intent.tone === "danger" ? "destructive" : "default"}
           >
-            {pending ? <Spinner /> : null}
             {intent.confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

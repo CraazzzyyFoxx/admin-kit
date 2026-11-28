@@ -7,6 +7,14 @@
   `kit/dates` (`formatTimeRu`, `formatDayRu`, `formatDateTimeRu`: «Сегодня», «Вчера, 27 ноя»,
   «31 дек 2025», by the browser's calendar day). Why: apps hand-rolled timers and `Intl` gives
   «нояб.».
+- `Button` takes `loading` (disabled, `aria-busy`, a spinner before the label; ignored with
+  `asChild`), and has a `warning` variant (the tonal warning surface). `AlertDialogAction` takes
+  `loading` too; `SaveBar` and `ConfirmDialog` use it instead of a hand-drawn spinner. The `link`
+  variant is coloured by `--admin-link` (`text-admin-link`), falling back to `--color-primary`.
+  Why: an app on the dark theme had a 3.56:1 link, and every busy button drew its own spinner.
+- `CopyButton` takes `label`, `variant` and `size`: with a label it says "Copied" on the button for
+  1.5 s (no toast) and announces it in a live region. A refused copy toasts `common.copyFailed`
+  ("Could not copy") and leaves the button as it was; the icon button's check also lasts 1.5 s now.
 
 ## 0.9.0
 - `DataTable` takes `expanded` and `onExpandedChange`: a screen opens a row's details itself

@@ -100,6 +100,7 @@ export const ru: typeof en = {
     "common": {
       "copy": "Копировать",
       "copied": "Скопировано",
+      "copyFailed": "Не удалось скопировать",
       "hide": "Скрыть",
       "show": "Показать",
       "confirm": {

@@ -99,6 +99,7 @@ export const en = {
     "common": {
       "copy": "Copy",
       "copied": "Copied",
+      "copyFailed": "Could not copy",
       "hide": "Hide",
       "show": "Show",
       "confirm": {

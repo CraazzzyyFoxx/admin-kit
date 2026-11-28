@@ -3,6 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../lib/utils.js";
 import { Slot } from "radix-ui";
 import { controlSurfaceClass } from "./input.js";
+import { Spinner } from "./spinner.js";
 import { TONE_CLASS } from "./tone.js";
 
 /**
@@ -88,7 +89,8 @@ const buttonVariants = cva(
         /** An icon-only remove/delete beside a row: quiet at rest, the destructive tint on hover. */
         "ghost-destructive":
           "text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:hover:bg-transparent disabled:hover:text-muted-foreground",
-        link: "text-primary underline-offset-4 hover:underline disabled:hover:no-underline",
+        /** `--admin-link`: the app's link colour, where `--color-primary` is too dim on its surface. */
+        link: "text-admin-link underline-offset-4 hover:underline disabled:hover:no-underline",
         /** "Add one more" affordance: dashed outline, primary on hover (a phase, a match, a round). */
         dashed:
           "border border-dashed border-admin-control text-admin-muted hover:border-primary hover:text-primary disabled:hover:border-admin-control disabled:hover:text-admin-muted",
@@ -96,6 +98,12 @@ const buttonVariants = cva(
         accent: cn(
           "border",
           TONE_CLASS.accent,
+          "hover:bg-[color:color-mix(in_srgb,var(--tone-hue)_18%,transparent)] disabled:hover:bg-[color:color-mix(in_srgb,var(--tone-hue)_12%,transparent)]"
+        ),
+        /** A write the user should weigh: the warning tone tint (`TONE_CLASS.warning`), as `accent` is for primary. */
+        warning: cn(
+          "border",
+          TONE_CLASS.warning,
           "hover:bg-[color:color-mix(in_srgb,var(--tone-hue)_18%,transparent)] disabled:hover:bg-[color:color-mix(in_srgb,var(--tone-hue)_12%,transparent)]"
         )
       },
@@ -134,13 +142,19 @@ function Button({
   variant = "default",
   size = "default",
   asChild = false,
+  loading = false,
+  disabled,
   type,
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
+    /** Busy: disabled, `aria-busy`, a spinner before the label. Ignored with `asChild` (one child, no extra node). */
+    loading?: boolean;
   }) {
   const Comp = asChild ? Slot.Root : "button";
+  const busy = loading && !asChild;
 
   return (
     <Comp
@@ -150,8 +164,19 @@ function Button({
       // A `<button type="button">` unless told otherwise: a form's submit button passes `type="submit"`.
       type={type ?? (asChild ? undefined : "button")}
       className={cn(buttonVariants({ variant, size, className }))}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
       {...props}
-    />
+    >
+      {busy ? (
+        <>
+          <Spinner data-icon="inline-start" />
+          {children}
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
   );
 }
 

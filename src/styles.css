@@ -49,6 +49,11 @@
 @utility text-admin-head {
   color: var(--admin-head-fg, --theme(--color-muted-foreground));
 }
+/* A link's colour (`Button variant="link"`): the app sets `--admin-link` where `--color-primary` is
+   too dim on its surface. */
+@utility text-admin-link {
+  color: var(--admin-link, --theme(--color-primary));
+}
 /* A body row's first cell: an id column reads quieter than the data beside it. */
 @utility text-admin-lead {
   color: var(--admin-lead-fg, --theme(--color-muted-foreground));
