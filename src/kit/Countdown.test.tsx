@@ -1,9 +1,10 @@
-import { act, screen } from "@testing-library/react";
+import { act, renderHook, screen } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "../../test/render.js";
 import { TONE_TEXT } from "../ui/tone.js";
-import { Countdown } from "./Countdown.js";
+import { Countdown, useNow } from "./Countdown.js";
 
 describe("Countdown", () => {
   beforeEach(() => {
@@ -55,5 +56,40 @@ describe("Countdown", () => {
 
     unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("restarts on a new target with the current time, not a stale one", () => {
+    const { rerender } = renderWithProviders(<Countdown to="2026-11-28T05:00:02Z" />);
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.getByText("expired")).toBeInTheDocument();
+
+    vi.setSystemTime(new Date("2026-11-28T06:00:00Z")); // the clock was stopped meanwhile
+    rerender(<Countdown to="2026-11-28T06:05:00Z" />);
+    expect(screen.getByText("5:00")).toBeInTheDocument();
+  });
+
+  it("never renders the stale time when a stopped clock restarts", () => {
+    const seen: number[] = [];
+    const { rerender } = renderHook(
+      ({ ms }: { ms: number | null }) => {
+        const now = useNow(ms);
+        // Layout effects run on what was committed, before the browser paints it.
+        useLayoutEffect(() => {
+          seen.push(now.getTime());
+        });
+        return now;
+      },
+      { initialProps: { ms: null as number | null } }
+    );
+
+    const later = new Date("2026-11-28T06:00:00Z").getTime();
+    vi.setSystemTime(later);
+    seen.length = 0;
+    rerender({ ms: 1000 });
+
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((t) => t === later)).toBe(true);
   });
 });

@@ -6,12 +6,19 @@ import { useTranslations } from "../lib/intl.js";
 import { cn } from "../lib/utils.js";
 import { TONE_TEXT } from "../ui/tone.js";
 
-/** The current time, refreshed every `intervalMs` (`null`: stopped); only the component that calls it re-renders. */
+/**
+ * The current time, refreshed every `intervalMs` (`null`: stopped); only the component that calls it re-renders.
+ * A stopped clock that starts again reads the time before it paints, not a stale one.
+ */
 export function useNow(intervalMs: number | null = 1000): Date {
   const [now, setNow] = useState(() => new Date());
+  const [lastIntervalMs, setLastIntervalMs] = useState(intervalMs);
+  if (lastIntervalMs !== intervalMs) {
+    setLastIntervalMs(intervalMs);
+    if (lastIntervalMs === null) setNow(new Date());
+  }
   useEffect(() => {
     if (intervalMs === null) return;
-    setNow(new Date()); // a clock that was stopped may be stale
     const id = setInterval(() => setNow(new Date()), intervalMs);
     return () => clearInterval(id);
   }, [intervalMs]);
