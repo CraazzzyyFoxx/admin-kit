@@ -333,8 +333,11 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
       </Combobox>
     ) : null;
 
-  // An inline filter is no chip, but it is a filter that is on: one is enough to offer clearing.
-  const inlineActive = inline.some((def) => isFilterActive(filters.values[def.key]));
+  // A labelled inline filter is a filter that is on (no chip, so count it); an unlabelled one is page
+  // context (the game on per-game pages) and "Clear all" has never touched it alone.
+  const inlineActive = inline.some(
+    (def) => def.inline.showLabel && isFilterActive(filters.values[def.key])
+  );
   const clearAll =
     chips.length > 1 || inlineActive ? (
       <Button

@@ -23,8 +23,8 @@ export type FilterDef = (
       /**
        * Drawn as an always-visible select in the bar instead of behind "+ Filter", with `allLabel`
        * for no value. For the one filter a page's actions depend on (the game on per-game pages).
-       * `showLabel` puts the filter's label in the trigger ("Stand: dev" / "Stand: all"); an
-       * active inline filter also offers "Clear all".
+       * `showLabel` puts the filter's label in the trigger ("Stand: dev" / "Stand: all") and makes
+       * it a filter rather than page context: while it is active, "Clear all" is offered.
        */
       inline?: { allLabel: string; showLabel?: boolean };
     }

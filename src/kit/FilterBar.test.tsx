@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 
 import { renderWithProviders } from "../../test/render.js";
+import { TableToolbarContext } from "../data-table/toolbar-context.js";
 import { FilterBar } from "./FilterBar.js";
 import type { FilterDef, FilterState } from "./useFilters.js";
 
@@ -45,5 +46,25 @@ describe("FilterBar inline filters", () => {
 
     expect(screen.getByRole("combobox", { name: "Stand" }).textContent).toContain("all");
     expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
+  });
+
+  it("an active inline filter without a label is page context, not a filter to clear", () => {
+    const context: FilterDef[] = [{ ...defs[0], inline: { allLabel: "all" } } as FilterDef];
+    renderWithProviders(<FilterBar defs={context} filters={stateOf({ stand: "dev" })} />);
+
+    expect(screen.getByRole("combobox", { name: "Stand" }).textContent).not.toContain("Stand:");
+    expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
+  });
+
+  it("in a narrow toolbar one labelled inline filter alone still offers clearing", () => {
+    const filters = stateOf({ stand: "dev" });
+    renderWithProviders(
+      <TableToolbarContext.Provider value>
+        <FilterBar defs={defs} filters={filters} />
+      </TableToolbarContext.Provider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(filters.clear).toHaveBeenCalledTimes(1);
   });
 });
