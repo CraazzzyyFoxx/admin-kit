@@ -15,6 +15,9 @@
 - `CopyButton` takes `label`, `variant` and `size`: with a label it says "Copied" on the button for
   1.5 s (no toast) and announces it in a live region. A refused copy toasts `common.copyFailed`
   ("Could not copy") and leaves the button as it was; the icon button's check also lasts 1.5 s now.
+- `ui/collapsible`: `Collapsible`, `CollapsibleTrigger`, `CollapsibleContent` on Radix; the content
+  opens and closes with a 150 ms height animation (off under reduced motion). Why: the kit had no
+  collapsible, and an app kept its own copy without animation.
 
 ## 0.9.0
 - `DataTable` takes `expanded` and `onExpandedChange`: a screen opens a row's details itself
