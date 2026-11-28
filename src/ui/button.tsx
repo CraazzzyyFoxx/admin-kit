@@ -164,7 +164,7 @@ function Button({
       // A `<button type="button">` unless told otherwise: a form's submit button passes `type="submit"`.
       type={type ?? (asChild ? undefined : "button")}
       className={cn(buttonVariants({ variant, size, className }))}
-      disabled={disabled || busy}
+      disabled={disabled || busy || undefined}
       aria-busy={busy || undefined}
       {...props}
     >

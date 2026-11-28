@@ -53,4 +53,12 @@ describe("CopyButton", () => {
     expect(toast.error).toHaveBeenCalledWith("Could not copy");
     expect(screen.getByRole("button", { name: "Copy prompt" })).toBeInTheDocument();
   });
+
+  it("clears its timer when unmounted mid-copy", async () => {
+    const { unmount } = renderWithProviders(<CopyButton value="secret" label="Copy prompt" />);
+    await click("Copy prompt");
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

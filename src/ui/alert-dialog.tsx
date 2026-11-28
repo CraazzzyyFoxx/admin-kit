@@ -141,16 +141,24 @@ function AlertDialogAction({
     /** Busy: disabled, `aria-busy`, a spinner before the label (the `Button` `loading`). */
     loading?: boolean;
   }) {
+  // With `asChild` the Slot needs one child: no spinner node, as in `Button`.
+  const busy = loading && !props.asChild;
   return (
     <AlertDialogPrimitive.Action
       data-slot="alert-dialog-action"
       className={cn(buttonVariants({ variant, size }), className)}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
+      disabled={disabled || busy || undefined}
+      aria-busy={busy || undefined}
       {...props}
     >
-      {loading ? <Spinner data-icon="inline-start" /> : null}
-      {children}
+      {busy ? (
+        <>
+          <Spinner data-icon="inline-start" />
+          {children}
+        </>
+      ) : (
+        children
+      )}
     </AlertDialogPrimitive.Action>
   );
 }
