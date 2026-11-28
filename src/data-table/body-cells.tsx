@@ -28,24 +28,36 @@ export interface BodyCellContext<TData> {
 }
 
 export interface LeadingCellContext<TData> {
-  i18n: (key: string, values?: Record<string, unknown>) => string;
+  i18n: Translate;
   layout: ColumnLayout<TData>;
   cellPadding: string;
   cellAlign: "top" | "middle";
   enableRowSelection: boolean;
   hasExpandedDetail: boolean;
   rowLabel?: (row: TData) => string;
+  openedByUser: Set<string>;
   selected: boolean;
   expanded: boolean;
   handlers: RowHandlers<TData>;
 }
 
-type Translate = (key: string, values?: Record<string, unknown>) => string;
+type Translate = (key: string, values?: Record<string, string | number | Date>) => string;
 
 /** The chevron's name: by the row when the screen names it, the same on every row when not. */
 export function expandLabel(t: Translate, expanded: boolean, label: string | undefined) {
   if (label === undefined) return t(expanded ? "collapseDetails" : "expandDetails");
   return t(expanded ? "collapseRow" : "expandRow", { label });
+}
+
+/**
+ * The chevron's action. Marks an opening as the user's, so its details animate in; a row mounted
+ * open (a virtual body scrolled back) is not in the set and appears at once.
+ */
+export function toggleExpanded<TData>(row: Row<TData>, openedByUser: Set<string>) {
+  if (!row.getCanExpand()) return;
+  if (row.getIsExpanded()) openedByUser.delete(row.id);
+  else openedByUser.add(row.id);
+  row.toggleExpanded();
 }
 
 /** The narrow first column: expand chevron and/or selection checkbox. */
@@ -59,6 +71,7 @@ export function renderLeadingCell<TData>(
     enableRowSelection,
     hasExpandedDetail,
     rowLabel,
+    openedByUser,
     selected,
     expanded,
     handlers
@@ -86,7 +99,7 @@ export function renderLeadingCell<TData>(
             type="button"
             variant="ghost"
             size="icon-sm"
-            onClick={row.getToggleExpandedHandler()}
+            onClick={() => toggleExpanded(row, openedByUser)}
             aria-expanded={expanded}
             aria-label={expandLabel(i18n, expanded, rowLabel?.(row.original))}
             className="-m-1 shrink-0 text-muted-foreground hover:text-foreground"

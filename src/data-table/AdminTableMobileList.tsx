@@ -7,7 +7,7 @@ import { flexRender, type Column, type Row } from "@tanstack/react-table";
 
 import { cn } from "../lib/utils.js";
 import { GroupHeader, RowDetail } from "./body-rows.js";
-import { expandLabel } from "./body-cells.js";
+import { expandLabel, toggleExpanded } from "./body-cells.js";
 import { ADMIN_ACTION_COLUMN_ID, readColumnMeta } from "./columns.js";
 import type { BodyItem } from "./useVirtualBody.js";
 import { RowButton } from "../ui/row-button.js";
@@ -29,6 +29,7 @@ export function AdminTableMobileList<TData>({
   renderMobileCard,
   renderExpanded,
   rowLabel,
+  openedByUser,
   inspectorId,
   onRowClick,
   onToggleGroup
@@ -38,6 +39,7 @@ export function AdminTableMobileList<TData>({
   renderMobileCard?: (row: Row<TData>) => React.ReactNode;
   renderExpanded?: (row: Row<TData>) => React.ReactNode;
   rowLabel?: (row: TData) => string;
+  openedByUser: Set<string>;
   inspectorId?: string | null;
   onRowClick?: (row: Row<TData>) => void;
   onToggleGroup: (key: string) => void;
@@ -101,10 +103,10 @@ export function AdminTableMobileList<TData>({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                onClick={row.getToggleExpandedHandler()}
+                onClick={() => toggleExpanded(row, openedByUser)}
                 aria-expanded={row.getIsExpanded()}
                 aria-label={expandLabel(
-                  (key, values) => tDetails(key as never, values as never),
+                  tDetails,
                   row.getIsExpanded(),
                   rowLabel?.(row.original)
                 )}
@@ -130,7 +132,9 @@ export function AdminTableMobileList<TData>({
             ) : null}
             {renderExpanded && row.getIsExpanded() ? (
               <div className="basis-full">
-                <RowDetail>{renderExpanded(row)}</RowDetail>
+                <RowDetail rowId={row.id} openedByUser={openedByUser}>
+                  {renderExpanded(row)}
+                </RowDetail>
               </div>
             ) : null}
           </li>

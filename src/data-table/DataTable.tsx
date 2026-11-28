@@ -160,6 +160,7 @@ export function DataTable<TData>({
   const isMobile = useIsMobile();
   const searchInputId = useId();
   const rowHintId = useId();
+  const [openedByUser] = useState(() => new Set<string>());
 
   // Per-user preferences are per screen, falling back to the route when the
   // screen gave no key.
@@ -557,6 +558,7 @@ export function DataTable<TData>({
     enableRowSelection: Boolean(enableRowSelection),
     hasExpandedDetail: Boolean(renderExpanded),
     rowLabel,
+    openedByUser,
     hasRowAction,
     rowHintId,
     rowTitle: onRowDoubleClick ? t("doubleClickHint") : undefined,
@@ -732,6 +734,7 @@ export function DataTable<TData>({
                 renderMobileCard={renderMobileCard}
                 renderExpanded={renderExpanded}
                 rowLabel={rowLabel}
+                openedByUser={openedByUser}
                 inspectorId={inspectorId}
                 onRowClick={onRowClick}
                 onToggleGroup={toggleGroup}

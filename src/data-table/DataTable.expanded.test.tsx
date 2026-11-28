@@ -2,7 +2,7 @@
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ColumnDef } from "@tanstack/react-table";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test/render.js";
 import { DataTable } from "./DataTable.js";
 
@@ -91,6 +91,15 @@ describe("DataTable expanded rows", () => {
     expect(screen.getByRole("button", { name: "Expand Row 1" })).toBeInTheDocument();
   });
 
+  it("names the opened phone card's chevron Collapse", async () => {
+    phone();
+    renderWithProviders(<DataTable<Row> columns={columns} rows={rows(2)} getRowId={(r) => String(r.id)}
+      renderExpanded={detail} rowLabel={(r) => r.name} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Expand Row 1" }));
+    expect(screen.getByRole("button", { name: "Collapse Row 1" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Detail of Row 1")).toBeInTheDocument();
+  });
+
   it("tells the screen once the row is scrolled to", () => {
     vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
     const onScrolledToRow = vi.fn();
@@ -103,25 +112,47 @@ describe("DataTable expanded rows", () => {
     expect(onScrolledToRow).toHaveBeenCalledTimes(1);
   });
 
-  it("grows the opened detail unless motion is reduced", () => {
+  describe("the opening animation", () => {
     const animate = vi.fn(() => ({}));
-    Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true });
-    try {
-      const open = () => renderWithProviders(<DataTable<Row> columns={columns} rows={rows(2)}
-        getRowId={(r) => String(r.id)} renderExpanded={detail} expanded={{ "1": true }} />);
-      const first = open();
+    const table = (expanded: Record<string, boolean>, onExpandedChange?: (e: Record<string, boolean>) => void) => (
+      <DataTable<Row> columns={columns} rows={rows(2)} getRowId={(r) => String(r.id)}
+        renderExpanded={detail} expanded={expanded} onExpandedChange={onExpandedChange} />
+    );
+    beforeEach(() => {
+      animate.mockClear();
+      Object.defineProperty(HTMLElement.prototype, "animate", { value: animate, configurable: true });
+    });
+    afterEach(() => void Reflect.deleteProperty(HTMLElement.prototype, "animate"));
+
+    it("grows a detail the user opens, once", async () => {
+      const onExpandedChange = vi.fn();
+      const { rerender, container } = renderWithProviders(table({}, onExpandedChange));
+      await userEvent.setup().click(screen.getAllByRole("button", { name: "Expand details" })[1]);
+      rerender(table({ "1": true }, onExpandedChange));
       expect(animate).toHaveBeenCalledTimes(1);
-      expect(first.container.querySelector("[data-slot=row-detail]")).not.toBeNull();
-      first.unmount();
+      expect(container.querySelector("[data-slot=row-detail]")).not.toBeNull();
+      // Unmounted and mounted again with no click, as a virtual body does on scrolling back: no replay.
+      rerender(table({}, onExpandedChange));
+      rerender(table({ "1": true }, onExpandedChange));
+      expect(animate).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not animate a detail mounted open", () => {
+      renderWithProviders(table({ "1": true }));
+      expect(screen.getByText("Detail of Row 1")).toBeInTheDocument();
+      expect(animate).not.toHaveBeenCalled();
+    });
+
+    it("does not animate under reduced motion", async () => {
       vi.spyOn(window, "matchMedia").mockImplementation(
         (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener: () => {},
           removeEventListener: () => {} }) as unknown as MediaQueryList
       );
-      open();
-      expect(animate).toHaveBeenCalledTimes(1);
-    } finally {
-      Reflect.deleteProperty(HTMLElement.prototype, "animate");
-    }
+      renderWithProviders(<DataTable<Row> columns={columns} rows={rows(2)} getRowId={(r) => String(r.id)} renderExpanded={detail} />);
+      await userEvent.setup().click(screen.getAllByRole("button", { name: "Expand details" })[0]);
+      expect(screen.getByText("Detail of Row 0")).toBeInTheDocument();
+      expect(animate).not.toHaveBeenCalled();
+    });
   });
 
   it("scrolls a virtualised body once its scroll box exists", () => {

@@ -42,6 +42,8 @@ export interface SharedRowProps<TData> {
   enableRowSelection: boolean;
   hasExpandedDetail: boolean;
   rowLabel?: (row: TData) => string;
+  /** Rows the user just opened: only their details animate in. Stable for the table's lifetime. */
+  openedByUser: Set<string>;
   hasRowAction: boolean;
   rowHintId: string;
   /** Tooltip of every row: says a double-click opens it, where it does. */
@@ -114,7 +116,7 @@ const BodyRow = memo(function BodyRow<TData>({
       {shared.hasLeadingColumn
         ? renderLeadingCell(row, {
             ...shared,
-            i18n: (key, values) => t(key as never, values as never),
+            i18n: t,
             selected,
             expanded
           })
@@ -140,15 +142,21 @@ export interface BodyItemContext<TData> {
 }
 
 /**
- * An opened row's details, growing from nothing as they mount. The detail is only mounted while
- * open, so closing is instant.
+ * An opened row's details, growing from nothing when the user opened them. The detail is only
+ * mounted while open, so closing is instant.
  * shortcut: closing is instant (the row unmounts), animate it once a detail row stays mounted while closing
  */
-export function RowDetail({ children }: Readonly<{ children: React.ReactNode }>) {
+export function RowDetail({
+  rowId,
+  openedByUser,
+  children
+}: Readonly<{ rowId: string; openedByUser: Set<string>; children: React.ReactNode }>) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    // Consumed even when it will not animate, so a later remount is not mistaken for an opening.
+    const opened = openedByUser.delete(rowId);
     const element = ref.current;
-    if (!element || typeof element.animate !== "function") return;
+    if (!opened || !element || typeof element.animate !== "function") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Clipped only while it grows, so focus rings and popovers inside are not cut off afterwards.
     element.style.overflow = "hidden";
@@ -162,7 +170,7 @@ export function RowDetail({ children }: Readonly<{ children: React.ReactNode }>)
     animation.onfinish = animation.oncancel = () => {
       element.style.overflow = "";
     };
-  }, []);
+  }, [openedByUser, rowId]);
   return (
     <div ref={ref} data-slot="row-detail">
       {children}
@@ -266,7 +274,9 @@ export function renderBodyItem<TData>(
         colSpan={ctx.shared.layout.bodyColumnCount}
         className="border-b border-border/30 bg-muted/10 px-4 py-4"
       >
-        <RowDetail>{ctx.renderExpanded?.(item.row)}</RowDetail>
+        <RowDetail rowId={item.row.id} openedByUser={ctx.shared.openedByUser}>
+          {ctx.renderExpanded?.(item.row)}
+        </RowDetail>
       </TableCell>
     </TableRow>
   );
