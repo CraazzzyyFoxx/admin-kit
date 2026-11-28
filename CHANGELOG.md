@@ -23,6 +23,10 @@
   animation (off under reduced motion); `onScrolledToRow` is called once right after the table
   scrolls to `scrollToRowId`. Why: a screen reader heard N identical buttons, and the details
   appeared with a jump.
+- `FilterBar`: an inline filter takes `inline.showLabel`, so its trigger reads «Стенд: dev» /
+  «Стенд: все» instead of a bare value; "Clear all" shows for one active inline filter, not only
+  for two chips (it was missing exactly when a page had only inline filters), and the Russian
+  text is «Сбросить фильтры». Why: a trigger saying «dev» did not say what it filters.
 
 ## 0.9.0
 - `DataTable` takes `expanded` and `onExpandedChange`: a screen opens a row's details itself

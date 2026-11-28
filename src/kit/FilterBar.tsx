@@ -53,7 +53,9 @@ function optionLabel(def: FilterDef, value: string): string {
 /** The "no value" item of an inline select: Radix forbids an empty item value. */
 const INLINE_ALL = "__all__";
 
-type InlineDef = Extract<FilterDef, { kind: "single" }> & { inline: { allLabel: string } };
+type InlineDef = Extract<FilterDef, { kind: "single" }> & {
+  inline: { allLabel: string; showLabel?: boolean };
+};
 
 /**
  * The one filter surface for the admin panel: removable chips + a "+ Filter"
@@ -215,6 +217,9 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
         onValueChange={(next) => write(def, next === INLINE_ALL ? null : next)}
       >
         <SelectTrigger size="sm" aria-label={def.label} className="w-auto min-w-36 gap-2">
+          {def.inline.showLabel ? (
+            <span className="text-muted-foreground">{def.label}:</span>
+          ) : null}
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -328,8 +333,10 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
       </Combobox>
     ) : null;
 
+  // An inline filter is no chip, but it is a filter that is on: one is enough to offer clearing.
+  const inlineActive = inline.some((def) => isFilterActive(filters.values[def.key]));
   const clearAll =
-    chips.length > 1 ? (
+    chips.length > 1 || inlineActive ? (
       <Button
         type="button"
         variant="ghost"
@@ -351,7 +358,7 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
           <div className="order-last flex basis-full flex-wrap items-center gap-2">
             {inlineSelects}
             {extraFilters}
-            {chips.length > 0 ? (
+            {chips.length > 0 || clearAll ? (
               <div
                 role="group"
                 aria-label={t("activeFilters")}

@@ -1,0 +1,49 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
+
+import { renderWithProviders } from "../../test/render.js";
+import { FilterBar } from "./FilterBar.js";
+import type { FilterDef, FilterState } from "./useFilters.js";
+
+const defs: FilterDef[] = [
+  {
+    key: "stand",
+    label: "Stand",
+    kind: "single",
+    options: [
+      { value: "dev", label: "dev" },
+      { value: "prod", label: "prod" }
+    ],
+    inline: { allLabel: "all", showLabel: true }
+  }
+];
+
+const stateOf = (values: FilterState["values"]): FilterState => ({
+  values,
+  set: vi.fn(),
+  setMany: vi.fn(),
+  clear: vi.fn(),
+  toTableFilters: () => ({}),
+  filterKey: ""
+});
+
+describe("FilterBar inline filters", () => {
+  it("an inline filter shows its label and value, and one is enough to offer clearing", () => {
+    const filters = stateOf({ stand: "dev" });
+    renderWithProviders(<FilterBar defs={defs} filters={filters} />);
+
+    const trigger = screen.getByRole("combobox", { name: "Stand" });
+    expect(trigger.textContent).toContain("Stand:");
+    expect(trigger.textContent).toContain("dev");
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(filters.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("nothing to clear when no filter is on", () => {
+    renderWithProviders(<FilterBar defs={defs} filters={stateOf({ stand: "" })} />);
+
+    expect(screen.getByRole("combobox", { name: "Stand" }).textContent).toContain("all");
+    expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
+  });
+});

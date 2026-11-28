@@ -72,7 +72,7 @@ export const ru: typeof en = {
       "searchPicker": "Поиск: {label}…",
       "noFilters": "Нет доступных фильтров.",
       "nothingMatchesShort": "Ничего не найдено.",
-      "clearAll": "Сбросить всё",
+      "clearAll": "Сбросить фильтры",
       "activeFilters": "Активные фильтры"
     },
     "commandPalette": {
