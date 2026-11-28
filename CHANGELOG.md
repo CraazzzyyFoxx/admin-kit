@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0
+- `ui/status-badge`: tone + icon + text, one badge for every status. Why: apps drew status as bare
+  coloured text.
+
 ## 0.9.0
 - `DataTable` takes `expanded` and `onExpandedChange`: a screen opens a row's details itself
   (a link to one record) and keeps them in its own state. Without `expanded` the table keeps it,
