@@ -35,12 +35,13 @@ export function Countdown({ to, warnBelowMs = 120_000, className }: Readonly<Cou
   const invalid = Number.isNaN(targetMs);
   const now = useNow(invalid || expiredFor === targetMs ? null : 1000);
   const left = targetMs - now.getTime();
+  const expired = left <= 0;
   useEffect(() => {
-    if (left <= 0) setExpiredFor(targetMs);
-  }, [left <= 0, targetMs]); // eslint-disable-line react-hooks/exhaustive-deps -- only the crossing matters
+    if (expired) setExpiredFor(targetMs);
+  }, [expired, targetMs]);
 
   if (invalid) return <time className={className}>—</time>;
-  if (left <= 0) {
+  if (expired) {
     return (
       <time dateTime={target.toISOString()} className={cn(TONE_TEXT.danger, className)}>
         {t("expired")}
