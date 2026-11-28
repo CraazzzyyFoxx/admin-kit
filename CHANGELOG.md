@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.1
+- `FilterChip`: an active chip wears its hue as a rim and a 12% wash, and its text and count in
+  `foreground`. Why: the hue as text was 4.37:1 (light) and 3.25:1 (dark) on its own wash for a stock
+  blue primary; now 14.6:1 and 11.5:1 at worst, for any accent.
+- `FilterBar`: a chip added through "+ Filter" always offers "Clear all", also when it is the only
+  one (a lone toggle chip had none). An unlabelled inline filter stays page context.
+- `DataTable`: the select / expand column's `<th>` carries a visually hidden name («Выбор» /
+  «Раскрыть»; "Select" / "Expand") instead of being empty. Why: axe `empty-table-header`.
+
 ## 0.10.0
 - `ui/status-badge`: tone + icon + text, one badge for every status. Why: apps drew status as bare
   coloured text.
