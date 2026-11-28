@@ -68,3 +68,21 @@ describe("FilterBar inline filters", () => {
     expect(filters.clear).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("FilterBar chips added through + Filter", () => {
+  const toggle: FilterDef[] = [{ key: "errors", label: "Only errors", kind: "toggle" }];
+
+  it("one active toggle chip is enough to offer clearing", () => {
+    const filters = stateOf({ errors: true });
+    renderWithProviders(<FilterBar defs={toggle} filters={filters} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(filters.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("nothing to clear while the toggle is off", () => {
+    renderWithProviders(<FilterBar defs={toggle} filters={stateOf({})} />);
+
+    expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
+  });
+});
