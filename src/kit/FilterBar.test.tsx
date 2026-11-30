@@ -86,3 +86,46 @@ describe("FilterBar chips added through + Filter", () => {
     expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
   });
 });
+
+describe("FilterBar pinned filters", () => {
+  const person: FilterDef = {
+    key: "person",
+    label: "Person",
+    kind: "single",
+    pinned: true,
+    options: [
+      { value: "1", label: "anna", keywords: ["anna@x.tech"] },
+      { value: "2", label: "boss", keywords: ["s.barkov@x.tech"] }
+    ]
+  };
+
+  it("an unset pinned filter is its own chip whose list also searches the keywords and sets the value", () => {
+    const filters = stateOf({ person: "" });
+    renderWithProviders(<FilterBar defs={[person]} filters={filters} />);
+
+    expect(screen.queryByRole("button", { name: "Add filter" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Person" }));
+    fireEvent.change(screen.getByPlaceholderText("Search person…"), { target: { value: "bark" } });
+    expect(screen.queryByRole("option", { name: /anna/ })).toBeNull();
+    fireEvent.click(screen.getByRole("option", { name: /boss/ }));
+
+    expect(filters.set).toHaveBeenCalledWith("person", "2");
+  });
+
+  it("a set single pinned filter is only its removable chip", () => {
+    const filters = stateOf({ person: "1" });
+    renderWithProviders(<FilterBar defs={[person]} filters={filters} />);
+
+    expect(screen.queryByRole("button", { name: "Person" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter Person: anna" }));
+    expect(filters.set).toHaveBeenCalledWith("person", null);
+  });
+
+  it("a set multi pinned filter still offers its chip to add another value", () => {
+    const multi = { ...person, kind: "multi" } as FilterDef;
+    renderWithProviders(<FilterBar defs={[multi]} filters={stateOf({ person: ["1"] })} />);
+
+    expect(screen.getByRole("button", { name: "Person" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove filter Person: anna" })).toBeTruthy();
+  });
+});

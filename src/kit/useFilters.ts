@@ -12,6 +12,8 @@ export interface FilterOption {
   count?: number;
   /** Leading mark in the picker (a game's mark). */
   icon?: ReactNode;
+  /** More text the picker's search matches besides `label` (a person's email and name), not shown. */
+  keywords?: string[];
 }
 
 export type FilterDef = (
@@ -27,8 +29,22 @@ export type FilterDef = (
        * it a filter rather than page context: while it is active, "Clear all" is offered.
        */
       inline?: { allLabel: string; showLabel?: boolean };
+      /** Its own chip in the bar instead of an entry behind "+ Filter"; see `pinned` on `multi`. */
+      pinned?: boolean;
     }
-  | { key: string; label: string; kind: "multi"; options: FilterOption[] }
+  | {
+      key: string;
+      label: string;
+      kind: "multi";
+      options: FilterOption[];
+      /**
+       * Always visible as its own dashed chip «+ label» that opens the filter's searchable list
+       * straight away, instead of an entry behind "+ Filter" (one click less). A chosen value is the
+       * usual removable chip in the same place; a `single` hides the dashed chip while it has a value.
+       * `inline` wins over it.
+       */
+      pinned?: boolean;
+    }
   /** Boolean chip: present in the URL as `1`, absent otherwise. */
   | { key: string; label: string; kind: "toggle" }
   /** Server-searched value (tournament, team, player) — the URL keeps its id. */

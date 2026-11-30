@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "../lib/intl.js";
 import { ChevronLeft, ListFilter, Plus, X } from "lucide-react";
 import { useDebounce } from "use-debounce";
@@ -39,6 +39,8 @@ export interface FilterBarProps {
 /** One active chip: which filter, which value, and how to drop it. */
 interface ActiveChip {
   id: string;
+  /** The filter's key: a pinned filter draws its chips in its own place. */
+  key: string;
   label: string;
   onRemove: () => void;
 }
@@ -50,6 +52,21 @@ function optionLabel(def: FilterDef, value: string): string {
   return value;
 }
 
+const isOn = (value: FilterValue | undefined, option: FilterOption) =>
+  Array.isArray(value) ? value.includes(option.value) : value === option.value;
+
+/** One option of a picker list: its mark, label, facet count and whether it is on. */
+function optionItem(option: FilterOption, selected: boolean, onSelect: () => void) {
+  return (
+    <CommandItem key={option.value} value={option.label} keywords={option.keywords} onSelect={onSelect}>
+      {option.icon}
+      <span className="min-w-0 flex-1 truncate">{option.label}</span>
+      {option.count !== undefined ? <ComboboxMeta>{option.count}</ComboboxMeta> : null}
+      <ComboboxCheck selected={selected} />
+    </CommandItem>
+  );
+}
+
 /** The "no value" item of an inline select: Radix forbids an empty item value. */
 const INLINE_ALL = "__all__";
 
@@ -57,6 +74,8 @@ type InlineDef = Extract<FilterDef, { kind: "single" }> & {
   inline: { allLabel: string; showLabel?: boolean };
 };
 
+
+type PinnedDef = Extract<FilterDef, { kind: "single" | "multi" }>;
 /**
  * The one filter surface for the admin panel: removable chips + a "+ Filter"
  * popover holding everything not yet applied.
@@ -98,12 +117,22 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
         : def
     )
     .filter((def) => def.kind === "toggle" || def.kind === "entity" || def.options.length > 1);
-  // An inline filter is its own select, so it is neither a chip nor a "+ Filter" entry.
+  // An inline filter is its own select and a pinned one its own chip: neither is a "+ Filter" entry.
   const inline = offered.filter(
     (def): def is InlineDef => def.kind === "single" && def.inline !== undefined
   );
   const inlineKeys = new Set(inline.map((def) => def.key));
-  const available = offered.filter((def) => !inlineKeys.has(def.key));
+  const pinned = offered.filter(
+    (def): def is PinnedDef =>
+      (def.kind === "single" || def.kind === "multi") &&
+      def.pinned === true &&
+      !inlineKeys.has(def.key)
+  );
+  const pinnedKeys = new Set(pinned.map((def) => def.key));
+  const available = offered.filter((def) => !inlineKeys.has(def.key) && !pinnedKeys.has(def.key));
+  /** The pinned filter whose list is open, and that list's search field. */
+  const [pinnedKey, setPinnedKey] = useState<string | null>(null);
+  const [pinnedQuery, setPinnedQuery] = useState("");
   const picker = available.find((def) => def.key === pickerKey) ?? null;
 
   useEffect(() => {
@@ -150,6 +179,7 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
       for (const item of value) {
         chips.push({
           id: `${def.key}:${item}`,
+          key: def.key,
           label: `${def.label}: ${optionLabel(def, item)}`,
           onRemove: () =>
             write(
@@ -169,10 +199,15 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
               ? entityLabels[`${def.key}:${value}`] ?? String(value)
               : optionLabel(def, String(value))
           }`;
-    chips.push({ id: def.key, label: shown, onRemove: () => write(def, null) });
+    chips.push({ id: def.key, key: def.key, label: shown, onRemove: () => write(def, null) });
   }
 
-  const selectOption = (def: FilterDef, option: FilterOption) => {
+  const closePinned = () => {
+    setPinnedKey(null);
+    setPinnedQuery("");
+  };
+
+  const selectOption = (def: FilterDef, option: FilterOption, close = closePicker) => {
     if (def.kind === "multi") {
       // The picker stays open: every option shows whether it is on, and a
       // click flips just that one.
@@ -193,12 +228,10 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
       }));
     }
     write(def, option.value);
-    closePicker();
+    close();
   };
 
   const pickerValue = picker ? filters.values[picker.key] : undefined;
-  const isPicked = (option: FilterOption) =>
-    Array.isArray(pickerValue) ? pickerValue.includes(option.value) : pickerValue === option.value;
 
   /** Options for the second popover level. A `toggle` never reaches it. */
   const pickerOptions: FilterOption[] =
@@ -237,7 +270,7 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
     );
   });
 
-  const chipButtons = chips.map((chip) => (
+  const chipButton = (chip: ActiveChip) => (
     <FilterChip
       key={chip.id}
       active
@@ -247,7 +280,46 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
       {chip.label}
       <X aria-hidden className="size-3" />
     </FilterChip>
-  ));
+  );
+  const chipButtons = chips.filter((chip) => !pinnedKeys.has(chip.key)).map(chipButton);
+
+  // A pinned filter keeps its place: its value chips, then a dashed chip naming it that opens its
+  // list straight away, while it can take a value (a multi always can).
+  const pinnedChips = pinned.map((def) => {
+    const value = filters.values[def.key];
+    const own = chips.filter((chip) => chip.key === def.key);
+    return (
+      <Fragment key={def.key}>
+        {own.map(chipButton)}
+        {def.kind === "multi" || own.length === 0 ? (
+          <Combobox
+            open={pinnedKey === def.key}
+            onOpenChange={(next) => {
+              if (next) setPinnedKey(def.key);
+              else closePinned();
+            }}
+            trigger={
+              // A menu trigger, not a toggle: drop the chip's `aria-pressed`.
+              <FilterChip aria-pressed={undefined} className="border-dashed text-muted-foreground">
+                <Plus aria-hidden className="size-3" />
+                {def.label}
+              </FilterChip>
+            }
+            searchValue={pinnedQuery}
+            onSearchValueChange={setPinnedQuery}
+            searchPlaceholder={t("searchPicker", { label: def.label.toLowerCase() })}
+            emptyMessage={t("nothingMatchesShort")}
+          >
+            <CommandGroup>
+              {def.options.map((option) =>
+                optionItem(option, isOn(value, option), () => selectOption(def, option, closePinned))
+              )}
+            </CommandGroup>
+          </Combobox>
+        ) : null}
+      </Fragment>
+    );
+  });
 
   const pickerPopover =
     available.length > 0 ? (
@@ -317,18 +389,9 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
                   {def.label}
                 </CommandItem>
               ))
-            : pickerOptions.map((option) => (
-                <CommandItem
-                  key={option.value}
-                  value={option.label}
-                  onSelect={() => selectOption(picker, option)}
-                >
-                  {option.icon}
-                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                  {option.count !== undefined ? <ComboboxMeta>{option.count}</ComboboxMeta> : null}
-                  <ComboboxCheck selected={isPicked(option)} />
-                </CommandItem>
-              ))}
+            : pickerOptions.map((option) =>
+                optionItem(option, isOn(pickerValue, option), () => selectOption(picker, option))
+              )}
         </CommandGroup>
       </Combobox>
     ) : null;
@@ -353,7 +416,8 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
     ) : null;
 
   if (narrow) {
-    const hasRow = inline.length > 0 || Boolean(extraFilters) || chips.length > 0;
+    const hasRow =
+      inline.length > 0 || Boolean(extraFilters) || chips.length > 0 || pinned.length > 0;
     return (
       // `contents`: the picker is the toolbar row's item, beside the search; the rest is its last row.
       <div className="contents">
@@ -362,12 +426,13 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
           <div className="order-last flex basis-full flex-wrap items-center gap-2">
             {inlineSelects}
             {extraFilters}
-            {chips.length > 0 || clearAll ? (
+            {pinned.length > 0 || chips.length > 0 || clearAll ? (
               <div
                 role="group"
                 aria-label={t("activeFilters")}
                 className="flex flex-wrap items-center gap-2"
               >
+                {pinnedChips}
                 {chipButtons}
                 {clearAll}
               </div>
@@ -387,6 +452,7 @@ export function FilterBar({ defs, filters, extraFilters }: Readonly<FilterBarPro
         aria-label={t("activeFilters")}
         className="flex flex-wrap items-center gap-2"
       >
+        {pinnedChips}
         {chipButtons}
         {pickerPopover}
         {clearAll}
