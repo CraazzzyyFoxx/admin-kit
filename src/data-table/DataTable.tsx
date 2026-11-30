@@ -176,6 +176,7 @@ export function DataTable<TData>({
     setPageSize,
     choosePageSize,
     refitPage,
+    movePage,
     sorting,
     setSorting,
     sortField,
@@ -340,6 +341,11 @@ export function DataTable<TData>({
     // Never against a placeholder: its total and page size are the previous request's.
     if (!isPageLoading && currentPage > totalPageCount) setCurrentPage(totalPageCount);
   }, [awaitingMeasure, safeTotal, isInitialLoading, isPageLoading, currentPage, totalPageCount]);
+
+  // A server that anchored the request on a row answers with that row's page: the table moves there.
+  useEffect(() => {
+    if (!isClientMode && !isPageLoading && data.anchored && data.page > 0) movePage(data.page);
+  }, [isClientMode, isPageLoading, data]);
 
   const paged = !isInfinite && !showAll;
   const hotkeys =
@@ -717,7 +723,9 @@ export function DataTable<TData>({
       {/* The previous result's rows, dimmed while the new page loads. */}
       <div
         aria-busy={isPageLoading || undefined}
-        className="transition-opacity duration-150 aria-busy:opacity-60"
+        // relative: the sr-only hint below is absolutely placed; without a positioned box here it is placed
+        // against the page and, under a scrolled screen, stretches the document into a second scroll.
+        className="relative transition-opacity duration-150 aria-busy:opacity-60"
       >
         <p id={rowHintId} className="sr-only">
           {t("rowHint", {

@@ -324,6 +324,13 @@ export function useAdminTableState<TData>({
     setCurrentPage(nextPage);
   };
 
+  /** The server placed the rows on another page (`PaginatedResponse.anchored`): go there without a history entry. */
+  const movePage = (next: number) => {
+    if (next === safeCurrentPage) return;
+    replaceHistoryRef.current = true;
+    setCurrentPage(next);
+  };
+
   /** The reader's pick: remembered for this screen, unless it is the screen's own default. */
   const choosePageSize = (next: number | null) => {
     setPageSize(next);
@@ -346,6 +353,7 @@ export function useAdminTableState<TData>({
     setPageSize,
     choosePageSize,
     refitPage,
+    movePage,
     sorting,
     setSorting,
     sortField,

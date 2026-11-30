@@ -11,6 +11,12 @@ export interface PaginatedResponse<T> {
   per_page: number;
   total: number;
   results: T[];
+  /**
+   * The server answered with another page than the one asked for: the page holding a row the
+   * request anchored on (a link to one entry). The table moves to `page`, replacing the history
+   * entry, instead of numbering those rows as the asked-for page.
+   */
+  anchored?: boolean;
 }
 
 export type SortDir = "asc" | "desc";
