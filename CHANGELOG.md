@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0
+- `DataTable` server mode: a page marked `anchored: true` (`PaginatedResponse.anchored`) carries
+  another page than the one asked for — the page holding a row the request anchored on, as a link to
+  one entry does. The table moves to that `page`, replacing the history entry. The caller drops its
+  anchor once the page is in (`onPageRowsChange` sees `anchored`). Why: a link to an old journal
+  entry could not open on the entry's page.
+- `DataTable`: the visually hidden row hint sits in a positioned box. Why: absolutely placed against
+  the page, it stretched a screen whose scroller is not positioned into a second scrollbar.
+
 ## 0.11.0
 - `FilterBar`: a `single` or `multi` filter takes `pinned`. It is its own dashed chip «+ Человек»
   in the bar that opens the filter's searchable list straight away, instead of an entry behind
