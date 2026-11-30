@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0
+- `FilterBar`: a `single` or `multi` filter takes `pinned`. It is its own dashed chip «+ Человек»
+  in the bar that opens the filter's searchable list straight away, instead of an entry behind
+  "+ Filter"; a chosen value is the usual removable chip in its place, and a `single` hides the
+  dashed chip while it has a value. `inline` wins over it. Why: behind "+ Filter" a frequent filter
+  took three clicks, and an inline select had no search.
+- `FilterOption.keywords`: more text the picker's search matches besides the label (a person's
+  email and name), not shown. Why: putting the email into the label made the chip too long.
+
 ## 0.10.1
 - `FilterChip`: an active chip wears its hue as a rim and a 12% wash, and its text and count in
   `foreground`. Why: the hue as text was 4.37:1 (light) and 3.25:1 (dark) on its own wash for a stock
