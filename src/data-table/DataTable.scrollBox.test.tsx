@@ -35,6 +35,8 @@ interface Scroller {
 }
 
 let scroller: Scroller | null = null;
+/** A fraction of a pixel the content above the card adds (a 20.39px line), 0 in most tests. */
+let shift = 0;
 
 const rect = (top: number, height: number) =>
   ({ top, bottom: top + height, height, left: 0, right: 0, width: 0, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
@@ -43,20 +45,21 @@ const boxOf = () => document.querySelector("table")!.parentElement!;
 const cardOf = () => document.querySelector<HTMLElement>("[data-fitted]");
 const boxHeight = () => Number.parseFloat(boxOf().style.height) || 1000;
 /** The page's extent: the card plus the padding under it. */
-const pageHeight = () => Math.max(CARD_TOP + boxHeight() + CHROME + PADDING_BELOW, VIEWPORT);
+const pageHeight = () => Math.max(CARD_TOP + shift + boxHeight() + CHROME + PADDING_BELOW, VIEWPORT);
 
 function mockLayout() {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     if (this === scroller?.element) return rect(scroller.top, VIEWPORT);
     // Viewport position of a content-space `y` under the scroller (or the window).
     const at = (y: number) => (scroller ? scroller.top + scroller.clientTop - scroller.scrollTop + y : y);
-    if (this === boxOf()) return rect(at(CARD_TOP + CHROME / 2), boxHeight());
-    if (this === cardOf()) return rect(at(CARD_TOP), boxHeight() + CHROME);
+    if (this === boxOf()) return rect(at(CARD_TOP + shift + CHROME / 2), boxHeight());
+    if (this === cardOf()) return rect(at(CARD_TOP + shift), boxHeight() + CHROME);
     return rect(0, 0);
   });
   vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
     if (this !== scroller?.element) return 0;
-    return scroller.scrolls ? pageHeight() : VIEWPORT;
+    // a browser reports a whole number of pixels
+    return scroller.scrolls ? Math.round(pageHeight()) : VIEWPORT;
   });
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
     return this === scroller?.element ? VIEWPORT : 0;
@@ -108,6 +111,7 @@ function stubIntersectionObserver() {
 
 beforeEach(() => {
   scroller = null;
+  shift = 0;
   window.innerHeight = VIEWPORT;
   window.localStorage.clear();
 });
@@ -130,6 +134,16 @@ describe("DataTable scroll box", () => {
     expect(height).toBe(FITTED);
     // The card's bottom plus the padding under it is exactly the scroller's height.
     expect(CARD_TOP + height + CHROME + PADDING_BELOW).toBe(VIEWPORT);
+  });
+
+  it.each([0.39, 0.61])("keeps a page %spx off the pixel grid inside its scroller", (fraction) => {
+    shift = fraction;
+    renderTable({ scroller: {} });
+    const height = Number.parseFloat(boxOf().style.maxHeight);
+    expect(Number.isInteger(height)).toBe(true);
+    // Not a fraction past the scroller: that fraction is a second scrollbar in Chrome.
+    expect(CARD_TOP + shift + height + CHROME + PADDING_BELOW).toBeLessThanOrEqual(VIEWPORT);
+    expect(height).toBeGreaterThanOrEqual(FITTED - 2);
   });
 
   it("measures in content coordinates of a scrolled, bordered ancestor", () => {

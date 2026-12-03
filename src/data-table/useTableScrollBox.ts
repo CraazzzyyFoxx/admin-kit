@@ -127,8 +127,11 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
         cardBottom = cardRect.bottom - origin;
         pageHeight = scroller.scrollHeight;
       }
-      const below = Math.max(0, pageHeight - cardBottom);
-      const height = `${Math.max(240, viewport - cardTop - chrome - below)}px`;
+      // `scrollHeight` is a whole number, rounded, while the card's edges are fractional (a 20.39px
+      // line above it): the padding under the card is taken up to the next pixel and the box down to a
+      // whole one, so the page never ends a fraction past its scroller — a second scrollbar in Chrome.
+      const below = Math.ceil(Math.max(0, pageHeight - cardBottom));
+      const height = `${Math.max(240, Math.floor(viewport - cardTop - chrome - below))}px`;
       scrollBox.style.maxHeight = height;
       // Filled, the card ends at the viewport's bottom on every page, the last
       // one included, and the remainder under the last row stays inside it.
