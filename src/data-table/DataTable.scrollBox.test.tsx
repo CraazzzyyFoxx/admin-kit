@@ -146,6 +146,14 @@ describe("DataTable scroll box", () => {
     expect(height).toBeGreaterThanOrEqual(FITTED - 2);
   });
 
+  it("leaves the box uncapped when less than a minimum box is left, so only the page scrolls", () => {
+    // 800 - 600 - 90 - 48 = 62px left under the card
+    shift = 500;
+    renderTable({ scroller: {} });
+    expect(boxOf().style.maxHeight).toBe("");
+    expect(boxOf().style.height).toBe("");
+  });
+
   it("measures in content coordinates of a scrolled, bordered ancestor", () => {
     renderTable({ scroller: { top: 10, clientTop: 2, scrollTop: 200 } });
     expect(Number.parseFloat(boxOf().style.maxHeight)).toBe(FITTED);

@@ -7,6 +7,8 @@ const MIN_FIT_ROWS = 5;
 const MAX_FIT_ROWS = 100;
 /** A resize settles before the page is refitted: in server mode every new size is a request. */
 const REFIT_DELAY_MS = 150;
+/** The least box worth scrolling inside; with less room left the page scrolls instead. */
+const MIN_BOX = 240;
 
 /** The nearest ancestor that scrolls vertically (an app shell's `main`), `null` when the window does. */
 function scrollingAncestor(element: HTMLElement): HTMLElement | null {
@@ -35,7 +37,9 @@ export interface TableScrollBoxOptions {
 /**
  * The table's own scroll box: the element the sticky header and the
  * virtualiser scroll inside, sized to whatever height is left below the card
- * in the viewport so the page itself never scrolls.
+ * in the viewport so the page itself never scrolls — unless less than
+ * `MIN_BOX` is left (a short window), when the box is as tall as its rows and
+ * the page scrolls alone.
  *
  * Measured rather than laid out with flex: the box sits under a dozen
  * different screens' headers and tabs, none of which would otherwise have to
@@ -131,11 +135,14 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
       // line above it): the padding under the card is taken up to the next pixel and the box down to a
       // whole one, so the page never ends a fraction past its scroller — a second scrollbar in Chrome.
       const below = Math.ceil(Math.max(0, pageHeight - cardBottom));
-      const height = `${Math.max(240, Math.floor(viewport - cardTop - chrome - below))}px`;
-      scrollBox.style.maxHeight = height;
+      const available = Math.floor(viewport - cardTop - chrome - below);
+      // A box that small inside a page that has to scroll anyway is two scrollbars for one list:
+      // the page takes the rows instead, and a fitted page keeps the size a minimum box would hold.
+      const capped = available >= MIN_BOX;
+      scrollBox.style.maxHeight = capped ? `${available}px` : "";
       // Filled, the card ends at the viewport's bottom on every page, the last
       // one included, and the remainder under the last row stays inside it.
-      scrollBox.style.height = fill ? height : "";
+      scrollBox.style.height = capped && fill ? `${available}px` : "";
       scrollBox.scrollTop = scrollTop;
       scrollBox.scrollLeft = scrollLeft;
       if (!fitRows) return;
@@ -158,7 +165,7 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
       const rowHeight = Number.isFinite(lineHeight) ? lineHeight : rowEstimate;
       // `clientHeight` leaves out a horizontal scrollbar.
       const space =
-        scrollBox.clientHeight -
+        (capped ? scrollBox.clientHeight : MIN_BOX) -
         (scrollBox.querySelector("thead")?.getBoundingClientRect().height ?? 0);
       const rows =
         space > 0
