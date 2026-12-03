@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.2
+- `DataTable` with `fillViewport`: when less than 240px is left under the card (a short window, a tall
+  header), the scroll box is no longer held at 240px but left as tall as its rows, and the page
+  scrolls alone; a fitted page keeps the row count a 240px box holds. Why: the held box overflowed the
+  page, and one list had two scrollbars.
+
 ## 0.12.1
 - `DataTable` with `fillViewport`: the scroll box is a whole number of pixels, and the space under the
   card is taken up to the next pixel. Why: under content that ends off the pixel grid (a 20.39px line)
