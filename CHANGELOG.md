@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.1
+- `DataTable` with `fillViewport`: the scroll box is a whole number of pixels, and the space under the
+  card is taken up to the next pixel. Why: under content that ends off the pixel grid (a 20.39px line)
+  the page ended a fraction of a pixel past its scroller, and Chrome showed a second scrollbar beside
+  the table's own.
+
 ## 0.12.0
 - `DataTable` server mode: a page marked `anchored: true` (`PaginatedResponse.anchored`) carries
   another page than the one asked for — the page holding a row the request anchored on, as a link to
