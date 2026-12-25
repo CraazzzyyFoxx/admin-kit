@@ -19,6 +19,7 @@ const makeRows = (count: number): Row[] =>
 
 let box = 432; // 12 rows at the compact estimate (36px)
 let rowHeight = 0; // body rows have no layout until the test says the rows "arrived"
+let noteHeight = 0; // the failed-load note above the rows
 
 const page = () => new URLSearchParams(window.location.search).get("page");
 const refit = (height: number) =>
@@ -28,14 +29,20 @@ const refit = (height: number) =>
     await new Promise((resolve) => setTimeout(resolve, 250));
   });
 
+const { innerHeight } = window;
+
 beforeEach(() => {
+  window.innerHeight = innerHeight;
   rowHeight = 0;
+  noteHeight = 0;
   box = 432;
   window.localStorage.clear();
   window.history.replaceState(null, "", "/rows?page=2");
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => box);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-    const height = this.matches("tr[data-row-id]") ? rowHeight : 0;
+    // The table's last row draws no rule under it.
+    const row = this.matches("tr[data-row-id]") && rowHeight > 0 ? rowHeight - (this.nextElementSibling ? 0 : 1) : 0;
+    const height = this.matches('[data-load-error], [data-slot="card"]') ? noteHeight : row;
     return { top: 0, bottom: height, height, left: 0, right: 0, width: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
 });
@@ -63,6 +70,15 @@ describe("DataTable Auto page size at startup", () => {
     await refit(0);
     await refit(14.4); // 30 rows fit
     expect(page()).toBeNull();
+  });
+
+  it("counts every row with its rule, the last one included", async () => {
+    window.history.replaceState(null, "", "/rows");
+    box = 1296; // 36 rows of 36px; by the last row's 35px a 37th would seem to fit
+    renderTable(60);
+    await refit(0);
+    await refit(36);
+    expect(screen.getByText("1–36 of 60")).toBeInTheDocument();
   });
 
   it("still rebases on a real resize afterwards", async () => {
@@ -110,6 +126,71 @@ describe("DataTable Auto page size at startup", () => {
 
     expect(page()).toBe("3");
     expect(screen.getByRole("cell", { name: "Row 12" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["leaves room for the rows", innerHeight, 72],
+    ["leaves less than the least box", 360, 150]
+  ])("keeps the page size, and so its rows, when the note of a failed refresh %s", async (_name, viewport, note) => {
+    window.history.replaceState(null, "", "/rows");
+    window.innerHeight = viewport;
+    box = Math.min(box, viewport);
+    const all = makeRows(60);
+    const sizes = new Set<number>();
+    let down = false;
+    renderWithProviders(
+      <DataTable<Row>
+        columns={columns}
+        columnsStorageKey="autofit"
+        queryKey={(p, search, size) => ["auto-failed", p, search, size]}
+        queryFn={async (p, _search, size) => {
+          sizes.add(size);
+          if (down) throw new Error("Server unreachable");
+          return { page: p, per_page: size, total: all.length, results: all.slice((p - 1) * size, p * size) };
+        }}
+      />
+    );
+    await refit(0);
+    await refit(36);
+    const fitted = box / 36;
+
+    down = true;
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await screen.findByRole("alert");
+    noteHeight = note;
+    box -= note;
+    await refit(36);
+
+    expect([...sizes]).toEqual([fitted]);
+    expect(screen.getByRole("cell", { name: "Row 0" })).toBeInTheDocument();
+  });
+
+  it("asks for the measured size at once on the next visit", async () => {
+    window.history.replaceState(null, "", "/rows");
+    const all = makeRows(60);
+    const sizes: number[] = [];
+    const table = (
+      <DataTable<Row>
+        columns={columns}
+        columnsStorageKey="autofit"
+        queryKey={(p, search, size) => ["auto-visits", p, search, size]}
+        queryFn={async (p, _search, size) => {
+          if (p === 1) sizes.push(size);
+          return { page: p, per_page: size, total: all.length, results: all.slice((p - 1) * size, p * size) };
+        }}
+      />
+    );
+    const first = renderWithProviders(table);
+    await refit(0);
+    await refit(72); // 12 rows by the estimate, 6 by their real height
+    expect(sizes).toEqual([12, 6]);
+    first.unmount();
+
+    rowHeight = 0;
+    renderWithProviders(table);
+    await refit(0);
+    await refit(72);
+    expect(sizes).toEqual([12, 6, 6]);
   });
 
   it("rebases on a density change after startup", async () => {

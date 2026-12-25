@@ -105,7 +105,8 @@ const BodyRow = memo(function BodyRow<TData>({
           : isCurrent
             ? "[--admin-row-tint:color-mix(in_oklab,--theme(--color-primary)_10%,transparent)] hover:[--admin-row-tint:color-mix(in_oklab,--theme(--color-primary)_16%,transparent)]"
             : "hover:[--admin-row-tint:var(--admin-row-hover,--theme(--color-muted))]",
-        "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        // Drawn over the cells: a ring on the <tr> hides under opaque pinned cells, and WebKit paints none there.
+        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
         shared.hasRowAction && "cursor-pointer"
       )}
       onPointerDown={(event) => handlers.pointerDown(event, row)}

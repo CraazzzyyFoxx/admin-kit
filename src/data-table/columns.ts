@@ -79,6 +79,11 @@ export interface AdminColumnMeta<TData = unknown> {
    * means the column is not searchable — a cell of badges has no useful text.
    */
   searchValue?: (row: TData) => string | null | undefined;
+  /**
+   * What the cell shows besides the column's own value (a description under the name): each entry is
+   * a column of its own in the CSV, right after this one, by its header.
+   */
+  csvExtra?: Record<string, (row: TData) => unknown>;
   /** Numeric cells: `tabular-nums` so digits stop jittering between renders. */
   numeric?: boolean;
   /**

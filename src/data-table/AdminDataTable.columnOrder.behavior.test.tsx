@@ -112,7 +112,7 @@ describe("DataTable actions column width", () => {
 
     const heads = [...container.querySelectorAll<HTMLElement>("thead th:not([aria-hidden])")];
     const actionsHead = heads.find((th) => th.textContent?.trim() === "Actions")!;
-    expect(actionsHead.style.maxWidth).toBe("80px");
+    expect(actionsHead.style.maxWidth).toBe("56px");
     expect(actionsHead.querySelector("[role='separator']")).toBeNull();
     // Other columns keep their saved width and their handle.
     const nameHead = heads.find((th) => th.textContent?.trim().startsWith("Name"))!;

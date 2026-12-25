@@ -34,6 +34,7 @@ export const ru: typeof en = {
       "actions": "Действия",
       "actionsFor": "Действия: {label}",
       "refreshing": "Обновляем результаты…",
+      "refresh": "Обновить",
       "selectedRowsOtherPages": "Выбранные строки с других страниц тоже войдут в массовые действия",
       "exportSelected": "{count, plural, one {Экспортировать # выбранную строку в CSV} few {Экспортировать # выбранные строки в CSV} many {Экспортировать # выбранных строк в CSV} other {Экспортировать # выбранной строки в CSV}}",
       "selectedOnOtherPages": "Выбрано на других страницах: {count}",

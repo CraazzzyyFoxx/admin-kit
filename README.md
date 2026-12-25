@@ -130,7 +130,8 @@ vi.mock("@craazzzyyfoxx/admin-kit/provider", async (importOriginal) => {
 
 - **Two data modes.** Server (`queryKey`/`queryFn`, one page per request) or client (`rows`,
   everything in memory: search, sort, filters and paging run locally).
-- **A failed fetch.** Client mode takes the caller's `error` and `onRetry`: the table says the failure (title, the error's message through `describeError`, status and request id) with a retry under its toolbar instead of its empty state; rows already loaded stay. Server mode: `useListFailed`.
+- **A failed fetch.** The table says the failure (title, the error's message through `describeError`, status and request id) with a retry under its toolbar instead of its empty state; rows already loaded stay. Server mode does it for its own query; client mode takes the caller's `error` and `onRetry`. `useListFailed` tells a screen that has to know it too.
+- **Nothing to show.** `emptyMessage`; under a search, a column filter or the screen's own filters (`onClearFilters`, given while one is on) it says that nothing matches and offers to clear them.
 - **Cursor feed.** `feed={{ hasNextPage, isFetchingNextPage, fetchNextPage, isError }}` over a `useInfiniteQuery`: `rows` holds every page loaded so far, all of them render (`paging` is ignored), and a footer where they end loads the next page; a failed page is retried from that footer.
 - **URL is the state.** Page, search, page size, sort and column filters are mirrored into the
   query string and restored from it; back/forward works. `urlState="docs"` puts them under
@@ -151,18 +152,21 @@ vi.mock("@craazzzyyfoxx/admin-kit/provider", async (importOriginal) => {
   prefetched, and a new page starts at the table's top.
 - **Selection.** Checkbox column with paint-select, Shift/Ctrl ranges, keyboard selection;
   server-mode selection survives paging; `bulkActions` in a floating bar with "Select all N".
-- **Columns.** Persisted visibility (`columnsStorageKey`), drag to reorder, drag to resize,
+- **Columns.** Columns that all declare a `size` share the table's leftover width in proportion to it.
+  Persisted visibility (`columnsStorageKey`), drag to reorder, drag to resize,
   `meta`: `sticky`, `align`, `valign`, `ellipsis`, `nowrap`, `className`, `headerTooltip`,
-  `onCell`, `filter`, `searchValue`.
+  `onCell`, `filter`, `searchValue`, `csvExtra` (what the cell shows besides its value, as CSV columns).
 - **Rendering.** Sticky header in its own scroll box, virtualised body past 100 rows, grouped
   rows (`groupRows`, `groupBy`, `groupsCollapsed`), expandable details (`renderExpanded`, controlled by `expanded`/`onExpandedChange`, on phone cards too), `scrollToRowId` (+ `onScrolledToRow`), `rowLabel` (names each chevron), density (`defaultDensity`,
   `compact` unless the screen says `comfortable`, until the reader picks one in the View menu; the
   pick is one setting for every table), cards below `md`
   (`renderMobileCard`), search highlighting, `summary`, `framed={false}` inside another card.
 - **Row actions.** `createKebabColumn`, mirrored in the right-click / long-press menu.
-- **Toolbar.** Search and the screen's `FilterBar` (`toolbar`); one "View" menu (CSV, density,
-  page shortcuts, rows per page, sort for cards, grouping, saved views, columns); the screen's
-  `commands`. The footer holds only the range ("1–15 of 1 860"), `summary` and the pager.
+- **Toolbar.** `toolbarLead` (tabs that pick the list) on a row of its own; search and the screen's
+  `FilterBar` (`toolbar`); refresh (server mode always, client mode with `onRetry`); one "View" menu
+  (CSV, density, page shortcuts, rows per page, sort for cards, grouping, saved views, columns); the
+  screen's `commands`. `notice` is a strip under it. The footer holds only the range
+  ("1–15 of 1 860"), `summary` and the pager.
 
 Props are documented on `DataTableProps` in `src/data-table/types.ts`.
 

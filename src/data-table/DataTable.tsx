@@ -114,6 +114,7 @@ export function DataTable<TData>({
   initialPageSize,
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   filterKey,
+  onClearFilters,
   initialSort,
   filters: controlledFilters,
   onFiltersChange,
@@ -138,6 +139,7 @@ export function DataTable<TData>({
   defaultDensity,
   toolbar,
   toolbarLead,
+  notice,
   summary,
   inspectorId,
   onPageRowsChange,
@@ -215,6 +217,7 @@ export function DataTable<TData>({
     fill: autoFit || (fillViewport && (showAll || isInfinite) && !isMobile),
     fit: autoFit,
     rowEstimate: ROW_HEIGHT_ESTIMATE[density],
+    rowHeightKey: `${prefsKey}:rowHeight:${density}`,
     onRefit: refitPage
   });
   const pageSize =
@@ -228,7 +231,15 @@ export function DataTable<TData>({
   const viewPage = provisionalPage ?? currentPage;
   const [toolbarRef, narrowToolbar] = useNarrowToolbar();
 
-  const { data, clientRows, isInitialLoading, isRefreshing, isPageLoading } = useAdminTableData({
+  const {
+    data,
+    clientRows,
+    isInitialLoading,
+    isRefreshing,
+    isPageLoading,
+    queryError,
+    refresh
+  } = useAdminTableData({
     queryKey,
     queryFn,
     rows,
@@ -461,6 +472,8 @@ export function DataTable<TData>({
     if (gestures.consumeClick()) return;
     if (!onRowClick) return;
     if (isInteractiveRowTarget(event.target as HTMLElement)) return;
+    // Dragging over a cell to copy its text ends in a click too.
+    if (window.getSelection()?.isCollapsed === false) return;
 
     if (onRowDoubleClick) {
       if (rowClickTimeoutRef.current !== null) window.clearTimeout(rowClickTimeoutRef.current);
@@ -537,11 +550,18 @@ export function DataTable<TData>({
     const source = isClientMode ? table.getFilteredRowModel().rows : pageRows;
     const exportRows =
       selectedData.length > 0 ? source.filter((row) => row.getIsSelected()) : source;
+    const fields = exportColumns.flatMap((column) => [
+      {
+        header: typeof column.columnDef.header === "string" ? column.columnDef.header : column.id,
+        value: (row: Row<TData>): unknown => row.getValue(column.id)
+      },
+      ...Object.entries(readColumnMeta<TData>(column.columnDef.meta).csvExtra ?? {}).map(
+        ([header, value]) => ({ header, value: (row: Row<TData>) => value(row.original) })
+      )
+    ]);
     downloadCsv(pathname.split("/").filter(Boolean).pop() ?? "export", [
-      exportColumns.map((column) =>
-        typeof column.columnDef.header === "string" ? column.columnDef.header : column.id
-      ),
-      ...exportRows.map((row) => exportColumns.map((column) => row.getValue(column.id)))
+      fields.map(({ header }) => header),
+      ...exportRows.map((row) => fields.map(({ value }) => value(row)))
     ]);
   };
 
@@ -591,16 +611,31 @@ export function DataTable<TData>({
     <AdminTableEmptyState
       message={resolvedEmptyMessage}
       hasSearch={Boolean(searchValue)}
-      hasFilters={Boolean(serializedFilters)}
+      hasFilters={Boolean(serializedFilters) || onClearFilters !== undefined}
       onClear={() => {
         setSearchValue("");
         setFilters({});
+        onClearFilters?.();
       }}
     />
   );
 
   // Said as a failure: an empty state under a failed fetch claims there is nothing.
-  const loadError = isClientMode && error != null ? error : null;
+  const loadError = isClientMode ? error ?? null : queryError;
+  const read = onRetry ?? (isClientMode ? undefined : refresh);
+  // The refresh icon spins for as long as the read the user asked for takes, whoever does it.
+  const [rereading, setRereading] = useState(false);
+  const reread = read
+    ? async () => {
+        if (rereading) return;
+        setRereading(true);
+        try {
+          await read();
+        } finally {
+          setRereading(false);
+        }
+      }
+    : undefined;
   // A cursor feed loads its next page where the loaded rows end: inside the scroll box on
   // desktop, under the cards (the page scrolls) on a phone or in a section table.
   const feedFooter = isClientMode && feed ? (
@@ -665,7 +700,8 @@ export function DataTable<TData>({
         searchValue={searchValue}
         onSearchChange={setSearchValue}
         filters={toolbar}
-        isRefreshing={isRefreshing}
+        isRefreshing={isRefreshing || rereading}
+        onRefresh={reread}
         commands={(commands ?? []).filter((command) => !command.hidden)}
         view={{
           selectedCount: selectedData.length,
@@ -714,10 +750,12 @@ export function DataTable<TData>({
       />
 
       {loadError !== null ? (
-        <div className="border-b border-admin px-4 py-3">
-          <LoadErrorNote error={loadError} onRetry={onRetry} showMessage />
+        <div data-load-error className="border-b border-admin px-4 py-3">
+          <LoadErrorNote error={loadError} onRetry={reread} showMessage />
         </div>
       ) : null}
+
+      {notice ? <div className="border-b border-admin">{notice}</div> : null}
 
       {/* ── TABLE ───────────────────────────────────────── */}
       {/* The previous result's rows, dimmed while the new page loads. */}
@@ -747,6 +785,13 @@ export function DataTable<TData>({
                 onRowClick={onRowClick}
                 onToggleGroup={toggleGroup}
               />
+            ) : isInitialLoading ? (
+              // "Nothing here" is a fact about the data, and there is no data yet.
+              <div aria-hidden className="flex flex-col gap-4 p-4">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <Skeleton key={index} className="h-14" />
+                ))}
+              </div>
             ) : loadError !== null ? null : (
               <div className="py-8 text-center">{emptyState}</div>
             )}
@@ -865,9 +910,9 @@ export function DataTable<TData>({
           compact={isMobile}
           hotkeys={hotkeys}
           hotkeyScope={cardRef}
-          // Fixed height: a fitted table measures the footer before the first page, while it
-          // holds nothing yet; one page keeps the count and drops only the pager.
-          className="min-h-13 border-t border-admin px-4 py-2.5"
+          // The height it has with a pager (32px buttons, padding, the rule): a fitted table measures the
+          // footer before the first page, while it holds nothing yet, and one page drops only the pager.
+          className="min-h-[53px] border-t border-admin px-4 py-2.5"
           leading={
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {safeTotal > 0 ? (

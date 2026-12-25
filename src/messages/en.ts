@@ -33,6 +33,7 @@ export const en = {
       "actions": "Actions",
       "actionsFor": "Actions for {label}",
       "refreshing": "Refreshing results…",
+      "refresh": "Refresh",
       "selectedRowsOtherPages": "Selected rows not on this page are included in bulk actions",
       "exportSelected": "{count, plural, one {Export # selected row as CSV} other {Export # selected rows as CSV}}",
       "selectedOnOtherPages": "{count} selected on other pages",

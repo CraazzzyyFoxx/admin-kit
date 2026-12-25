@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { readColumnMeta } from "./columns.js";
 import type { AdminTableFilters } from "./filters.js";
@@ -70,6 +70,20 @@ export function useAdminTableData<TData>({
       prefetchNext(dataQuery.data);
   }, [isClientMode, dataQuery.data, dataQuery.isPlaceholderData]);
 
+  // The pages of one list share the key up to the page number: the one on screen is read again at
+  // once, the others (the prefetched next one first of all) when they are shown.
+  const refresh = async () => {
+    if (!queryKey) return;
+    const keyOf = (n: number) => queryKey(n, search, pageSize, sortField, sortDir, filters);
+    const shown = keyOf(page);
+    const next = keyOf(page + 1);
+    const pageAt = shown.findIndex((part, index) => hashKey([part]) !== hashKey([next[index]]));
+    const list = { queryKey: pageAt > 0 ? shown.slice(0, pageAt) : shown };
+    // A next page still on its way was asked for before this and would arrive as a fresh one.
+    await queryClient.cancelQueries({ ...list, type: "inactive" });
+    await queryClient.invalidateQueries(list);
+  };
+
   // Client mode does its own searching, so the search box narrows the rows
   // here instead of turning into a query param. A column opts in by declaring
   // `meta.searchValue`; a column of badges has no useful text to match.
@@ -102,6 +116,9 @@ export function useAdminTableData<TData>({
     /** A refetch behind an already-rendered page, or the caller's own client-mode fetch. */
     isRefreshing: isClientMode ? isLoading : dataQuery.isFetching && !dataQuery.isLoading,
     /** The rows on screen are the previous result's, held while the new page (or search, sort, filter) loads. */
-    isPageLoading: !isClientMode && dataQuery.isPlaceholderData
+    isPageLoading: !isClientMode && dataQuery.isPlaceholderData,
+    /** Server mode: this page's request failed; client mode reports its own through `error`. */
+    queryError: isClientMode ? null : dataQuery.error,
+    refresh
   };
 }

@@ -18,6 +18,23 @@ function scrollingAncestor(element: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** The row height the table measured on an earlier visit, `null` when there was none. */
+function rememberedHeight(key: string): number | null {
+  try {
+    return Number(window.localStorage.getItem(key)) || null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberHeight(key: string, height: number) {
+  try {
+    window.localStorage.setItem(key, String(height));
+  } catch {
+    // Storage full or blocked: the next visit starts from the estimate again.
+  }
+}
+
 export interface TableScrollBoxOptions {
   /** The box is capped to the viewport; `false` leaves it as tall as its rows (only horizontal scrolling stays). */
   cap: boolean;
@@ -28,8 +45,13 @@ export interface TableScrollBoxOptions {
   fill: boolean;
   /** The page is fitted to the viewport ("Auto"): `fittedRows` says how many rows the filled box holds. */
   fit: boolean;
-  /** Row height to fit by while no body row is rendered (loading, empty). */
+  /** Row height to fit by while no body row is rendered (loading, empty) and none is remembered. */
   rowEstimate: number;
+  /**
+   * localStorage key of the measured row height. Rows taller than the estimate would otherwise be
+   * asked for twice on every visit: a page by the estimate, then one by the height they turned out.
+   */
+  rowHeightKey: string;
   /** The viewport was resized and the fitted row count changed; called in the same batch as the new count. */
   onRefit: (from: number, to: number) => void;
 }
@@ -45,7 +67,14 @@ export interface TableScrollBoxOptions {
  * different screens' headers and tabs, none of which would otherwise have to
  * know about it.
  */
-export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefit }: TableScrollBoxOptions) {
+export function useTableScrollBox({
+  cap,
+  fill,
+  fit: fitRows,
+  rowEstimate,
+  rowHeightKey,
+  onRefit
+}: TableScrollBoxOptions) {
   // The element is held twice on purpose: the state re-renders the table once
   // the box exists (the virtualiser needs it), while the box is only ever
   // measured and capped through the ref — state values are not for mutating.
@@ -74,10 +103,18 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
     const card = cardRef.current;
     const scrollBox = scrollRef.current;
     if (!scrollElement || !scrollBox || !card) return;
+    /** Read by the pinned columns: their edge line shows only while there is something to scroll under it. */
+    const markFit = () =>
+      scrollBox.toggleAttribute("data-fits-x", scrollBox.scrollWidth <= scrollBox.clientWidth);
     if (!cap) {
       scrollBox.style.maxHeight = "";
       scrollBox.style.height = "";
-      return;
+      markFit();
+      if (typeof ResizeObserver === "undefined") return;
+      const observer = new ResizeObserver(markFit);
+      observer.observe(scrollBox);
+      observer.observe(scrollElement.firstElementChild ?? scrollBox);
+      return () => observer.disconnect();
     }
     const candidate = scrollingAncestor(card);
     let frame = 0;
@@ -145,13 +182,19 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
       scrollBox.style.height = capped && fill ? `${available}px` : "";
       scrollBox.scrollTop = scrollTop;
       scrollBox.scrollLeft = scrollLeft;
+      markFit();
       if (!fitRows) return;
 
       // The shortest body row is the one-line height; taller rows wrap, and a
-      // page of them scrolls inside the box like any overflow.
+      // page of them scrolls inside the box like any overflow. The table's last row draws no
+      // bottom rule: counted as it stands, it made every page one row too long.
       const rowHeights = Array.from(
-        scrollBox.querySelectorAll<HTMLElement>("tbody > tr[data-row-id]"),
-        (row) => row.getBoundingClientRect().height
+        // Its own rows: an opened one may hold a table too.
+        scrollBox.querySelectorAll<HTMLElement>(":scope > table > tbody > tr[data-row-id]"),
+        (row) => {
+          const { height } = row.getBoundingClientRect();
+          return height > 0 && !row.nextElementSibling ? height + 1 : height;
+        }
       ).filter((rowHeight) => rowHeight > 0);
       // An empty or loading body has nothing to fit by: only the first fit (the
       // first request needs a size) goes by the estimate; later ones wait for rows.
@@ -161,11 +204,18 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
         timer = 0;
         return;
       }
-      if (rowHeights.length > 0) lineHeight = Math.min(lineHeight, ...rowHeights);
-      const rowHeight = Number.isFinite(lineHeight) ? lineHeight : rowEstimate;
+      const measured = Math.min(lineHeight, ...rowHeights);
+      if (measured !== lineHeight) rememberHeight(rowHeightKey, measured);
+      lineHeight = measured;
+      const rowHeight = Number.isFinite(lineHeight)
+        ? lineHeight
+        : (rememberedHeight(rowHeightKey) ?? rowEstimate);
+      // A failed refresh is told above the rows it left on screen: a page made shorter for that note
+      // would be another request, and its own failure would take the rows away.
+      const note = card.querySelector(":scope > [data-load-error]")?.getBoundingClientRect().height ?? 0;
       // `clientHeight` leaves out a horizontal scrollbar.
       const space =
-        (capped ? scrollBox.clientHeight : MIN_BOX) -
+        (capped ? scrollBox.clientHeight + note : Math.max(MIN_BOX, available + note)) -
         (scrollBox.querySelector("thead")?.getBoundingClientRect().height ?? 0);
       const rows =
         space > 0
@@ -206,7 +256,7 @@ export function useTableScrollBox({ cap, fill, fit: fitRows, rowEstimate, onRefi
       if (frame) cancelAnimationFrame(frame);
       window.clearTimeout(timer);
     };
-  }, [scrollElement, cap, fill, fitRows, rowEstimate]);
+  }, [scrollElement, cap, fill, fitRows, rowEstimate, rowHeightKey]);
 
   return { scrollElement, scrollRef, tableRef, cardRef, fittedRows, fitMeasured };
 }

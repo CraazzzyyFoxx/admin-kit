@@ -93,7 +93,7 @@ export function renderLeadingCell<TData>(
       style={layout.stickyLeft.size > 0 ? { left: 0 } : undefined}
       data-sticky={layout.stickyLeft.size > 0 ? "left" : undefined}
     >
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-3">
         {hasExpandedDetail ? (
           <Button
             type="button"
@@ -102,7 +102,7 @@ export function renderLeadingCell<TData>(
             onClick={() => toggleExpanded(row, openedByUser)}
             aria-expanded={expanded}
             aria-label={expandLabel(i18n, expanded, rowLabel?.(row.original))}
-            className="-m-1 shrink-0 text-muted-foreground hover:text-foreground"
+            className="-m-1.5 shrink-0 text-muted-foreground hover:text-foreground"
           >
             {expanded ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
           </Button>

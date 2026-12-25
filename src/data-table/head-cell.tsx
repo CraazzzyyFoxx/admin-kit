@@ -85,6 +85,8 @@ export function renderHeadCell<TData>(
               title={isClientMode ? i18n("sortHint") : undefined}
               className={cn(
                 "group/sort h-auto px-0 font-admin-head admin-head-case hover:bg-transparent hover:text-foreground",
+                // The arrow leads a right-aligned head, so its text ends where the numbers end.
+                align === "right" && "flex-row-reverse",
                 sorted && "text-foreground"
               )}
             >

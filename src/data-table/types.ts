@@ -78,7 +78,8 @@ export interface DataTableProps<TData> {
   /**
    * Server mode: one page per request. Mutually exclusive with `rows` — the
    * table pages, sorts and filters on the server and the caller turns the
-   * table's state into query params.
+   * table's state into query params. The key names the list before the page
+   * number: a refresh reads again every query that shares that beginning.
    */
   queryKey?: (
     page: number,
@@ -111,11 +112,16 @@ export interface DataTableProps<TData> {
   /**
    * Client mode: the caller's fetch failed. The table says so — the error's own message and a
    * retry — under its toolbar instead of its empty state; rows already loaded stay. Server mode
-   * ignores it (its failure is `useListFailed`'s).
+   * ignores it: there the table says its own request's failure the same way.
    */
   error?: unknown;
-  /** Client mode: the refetch behind that failure's retry button. */
-  onRetry?: () => void;
+  /**
+   * Reads the rows again: the retry of a failed load and the toolbar's refresh button. Client mode
+   * has neither without it. Server mode reads its own list again; pass it there only when the
+   * screen shows more of the same data (the counts on its tabs). The refresh icon spins until a
+   * returned promise settles.
+   */
+  onRetry?: () => unknown;
 
   columns: ColumnDef<TData>[];
   /**
@@ -183,6 +189,11 @@ export interface DataTableProps<TData> {
    * page 4 otherwise lands on a page the new result set does not have.
    */
   filterKey?: string;
+  /**
+   * Clears those filters; pass it only while one is on. An empty result then says that nothing
+   * matches the filters and offers this, instead of `emptyMessage`'s "there is nothing yet".
+   */
+  onClearFilters?: () => void;
 
   /**
    * The column-declared filter set (`meta.filter`), which the table applies to
@@ -274,6 +285,12 @@ export interface DataTableProps<TData> {
    * (`tabRowRef` in `ui/tabs`).
    */
   toolbarLead?: React.ReactNode;
+
+  /**
+   * What the reader must deal with before the rows (four boosters cannot be paid), under the
+   * toolbar: inside the card, so the tabs and the search stay where they were when it appears.
+   */
+  notice?: React.ReactNode;
 
   /** A line about the whole list — a total, an average — at the table's foot. */
   summary?: React.ReactNode;

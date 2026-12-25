@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Download,
   Layers,
+  RefreshCw,
   Settings2,
   SlidersHorizontal
 } from "lucide-react";
@@ -102,6 +103,8 @@ export interface AdminTableToolbarProps {
   /** The screen's `FilterBar`. */
   filters?: React.ReactNode;
   isRefreshing: boolean;
+  /** Reads the rows again: an icon beside "View", on a narrow table the menu's first item. */
+  onRefresh?: () => void;
   /** The visible ones: `hidden` is already dropped. */
   commands: TableCommand[];
   view: AdminTableViewProps;
@@ -165,6 +168,7 @@ export function AdminTableToolbar({
   onSearchChange,
   filters,
   isRefreshing,
+  onRefresh,
   commands,
   view
 }: Readonly<AdminTableToolbarProps>) {
@@ -200,7 +204,13 @@ export function AdminTableToolbar({
         {filters ? <div className={narrow ? "contents" : "min-w-0 grow"}>{filters}</div> : null}
 
         {isRefreshing ? (
-          <output className="flex shrink-0 items-center text-muted-foreground">
+          <output
+            className={cn(
+              "flex shrink-0 items-center text-muted-foreground",
+              // Wide, the refresh button spins; the words stay for a screen reader.
+              onRefresh && !narrow && "sr-only"
+            )}
+          >
             <Spinner className="size-3" />
             <span className="sr-only">{t("refreshing")}</span>
           </output>
@@ -208,11 +218,32 @@ export function AdminTableToolbar({
 
         {narrow ? (
           <>
-            <ViewMenu {...view} narrow commands={secondary} />
+            <ViewMenu
+              {...view}
+              narrow
+              commands={
+                onRefresh
+                  ? [{ id: "refresh", label: t("refresh"), icon: RefreshCw, onSelect: onRefresh }, ...secondary]
+                  : secondary
+              }
+            />
             {primary ? <CommandButton command={primary} narrow /> : null}
           </>
         ) : (
           <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+            {onRefresh ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-toolbar"
+                aria-label={t("refresh")}
+                title={t("refresh")}
+                aria-busy={isRefreshing || undefined}
+                onClick={onRefresh}
+              >
+                <RefreshCw aria-hidden className={cn("size-3.5", isRefreshing && "motion-safe:animate-spin")} />
+              </Button>
+            ) : null}
             <ViewMenu {...view} narrow={false} commands={[]} />
             {secondary.map((command) => (
               <CommandButton key={command.id} command={command} narrow={false} />

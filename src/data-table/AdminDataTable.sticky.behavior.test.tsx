@@ -90,6 +90,22 @@ describe("DataTable sticky columns", () => {
     expect(headerOffsets()).toEqual(["0px", "240px", "360px"]);
   });
 
+  it("shares the leftover width without moving a pinned column off its offset", async () => {
+    await render([
+      column("name", true, 240),
+      column("team", true, 120),
+      { ...column("note", false, 100), meta: columnMeta<Row>({ sticky: "right" }) },
+      { ...column("id", false, 80), meta: columnMeta<Row>({ sticky: "right" }) }
+    ]);
+
+    const pins = [...container.querySelectorAll<HTMLElement>("thead th[data-sticky]")].map((cell) => cell.style);
+    expect(pins.map(({ left, right }) => left || right)).toEqual(["0px", "240px", "80px", "0px"]);
+    // `team` and `note` are the innermost pins: no offset counts them, so they share the rest (120:100).
+    expect(pins.map(({ maxWidth }) => maxWidth)).toEqual(["240px", "", "", "80px"]);
+    expect(pins.map(({ width }) => width.replace(/[\d.]+/, ""))).toEqual(["px", "%", "%", "px"]);
+    expect(parseFloat(pins[1]?.width ?? "") / parseFloat(pins[2]?.width ?? "")).toBeCloseTo(1.2);
+  });
+
   it("pins the expand column ahead of the first data column", async () => {
     await render([column("name", true, 240), column("team", true)], true);
 

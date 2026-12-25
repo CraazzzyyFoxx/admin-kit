@@ -10,7 +10,7 @@ import {
 } from "./columns.js";
 import type { AdminTableDensity } from "./useTablePreferences.js";
 
-const ADMIN_ACTION_COLUMN_MIN_WIDTH = 80;
+const ADMIN_ACTION_COLUMN_MIN_WIDTH = 56;
 /** Width of the select/expand column — keep in sync with its `w-10` class. */
 const ADMIN_LEADING_COLUMN_WIDTH = 40;
 /** Flexible (unsized, undragged) columns split this share of the table evenly, so they read as a grid instead of shrink-wrapping to content; the filler in front of the actions column absorbs the rest. */
@@ -34,10 +34,10 @@ export const HEAD_SURFACE_CLASS =
 /** A pinned header cell: above the pinned body cells, since it holds both axes at the corner. */
 export const STICKY_HEAD_CLASS = cn(STICKY_CELL_CLASS, "z-3", HEAD_SURFACE_CLASS);
 
-/** The pinned block's inner edge: the only cue that the rest scrolls under it. */
+/** The pinned block's inner edge: the only cue that the rest scrolls under it, so a box that fits its columns draws none. */
 const STICKY_EDGE_CLASS = {
-  left: "shadow-[inset_-1px_0_0_--theme(--color-border)]",
-  right: "shadow-[inset_1px_0_0_--theme(--color-border)]"
+  left: "shadow-[inset_-1px_0_0_--theme(--color-border)] in-data-fits-x:shadow-none",
+  right: "shadow-[inset_1px_0_0_--theme(--color-border)] in-data-fits-x:shadow-none"
 } as const;
 
 /** What `stickyCell` hands a cell: its classes and offset, plus `data-sticky` (`left`/`right`) and `data-sticky-edge` on the block's inner edge. */
@@ -109,6 +109,42 @@ export function buildColumnLayout<TData>({
       readColumnMeta<TData>(lastColumn.columnDef.meta).sticky !== "right");
   const fillPercent = fillerTrails ? 100 : ADMIN_FLEXIBLE_FILL_PERCENT;
 
+  // Sticky pins a left-edge PREFIX of the visible columns: a pinned column with
+  // scrolling ones in front of it would park itself over the wrong neighbours.
+  const leftEnd = visibleColumns.findIndex((column) => {
+    const { sticky } = readColumnMeta<TData>(column.columnDef.meta);
+    return !sticky || sticky === "right";
+  });
+  const pinnedLeft = leftEnd < 0 ? visibleColumns : visibleColumns.slice(0, leftEnd);
+  // `sticky: "right"` mirrors that on a right-edge SUFFIX, from the edge inward. The actions column
+  // always sits last, so it pins at `right: 0` under any right-pinned column —
+  // otherwise that column would park over it.
+  const fromRight = [...visibleColumns].reverse();
+  const rightEnd = fromRight.findIndex(
+    (column) =>
+      column.id !== ADMIN_ACTION_COLUMN_ID && readColumnMeta<TData>(column.columnDef.meta).sticky !== "right"
+  );
+  const pinnedRight = rightEnd < 0 ? fromRight : fromRight.slice(0, rightEnd);
+  // A pinned column's offset is the sum of the widths outside it, so those stay exactly as declared.
+  // Only the innermost pin of a side, whose width no offset counts, may stretch.
+  const fixedPins = new Set(
+    [...pinnedLeft.slice(0, -1), ...pinnedRight.slice(0, -1)].map((column) => column.id)
+  );
+
+  // Every column declares a size: they share the leftover in proportion to it, so a wide window
+  // widens the columns instead of opening a gap in front of the actions.
+  const sharedSize = visibleColumns.some(isFlexibleColumn)
+    ? 0
+    : visibleColumns
+        .filter(
+          ({ id }) =>
+            id !== ADMIN_ACTION_COLUMN_ID &&
+            explicitlySizedColumnIds.has(id) &&
+            columnSizing[id] === undefined &&
+            !fixedPins.has(id)
+        )
+        .reduce((sum, column) => sum + column.getSize(), 0);
+
   const getColumnStyle = (column: Column<TData, unknown>) => {
     if (column.id === ADMIN_ACTION_COLUMN_ID) {
       // Exactly as wide as its menu button, whatever a saved sizing says: the
@@ -127,9 +163,12 @@ export function buildColumnLayout<TData>({
         : column.getSize();
       // Auto table layout treats `width` as a floor; a user-dragged width is a
       // ceiling too, or shrinking a column would visibly do nothing.
-      return resized
-        ? { width: configuredSize, minWidth: configuredSize, maxWidth: configuredSize }
-        : { width: configuredSize, minWidth: configuredSize };
+      if (resized || fixedPins.has(column.id))
+        return { width: configuredSize, minWidth: configuredSize, maxWidth: configuredSize };
+      return {
+        width: sharedSize > 0 ? `${(configuredSize / sharedSize) * 100}%` : configuredSize,
+        minWidth: configuredSize
+      };
     }
     if (!isFlexibleColumn(column)) return undefined;
     // No explicit or dragged width: split an even share of the table so the
@@ -144,35 +183,21 @@ export function buildColumnLayout<TData>({
   const bodyColumnCount = visibleColumns.length + (hasLeadingColumn ? 1 : 0) + 1;
   const hasActionColumn = visibleColumns.some((column) => column.id === ADMIN_ACTION_COLUMN_ID);
 
-  // Sticky pins a left-edge PREFIX of the visible columns: a pinned column with
-  // scrolling ones in front of it would park itself over the wrong neighbours.
   // Offsets are summed from declared (or dragged) sizes rather than measured,
   // so every pinned column after the first must set `size`.
   const stickyLeft = new Map<string, number>();
   let stickyOffset = hasLeadingColumn ? ADMIN_LEADING_COLUMN_WIDTH : 0;
-  for (const column of visibleColumns) {
-    const { sticky } = readColumnMeta<TData>(column.columnDef.meta);
-    if (!sticky || sticky === "right") break;
+  for (const column of pinnedLeft) {
     stickyLeft.set(column.id, stickyOffset);
-    const width = getColumnStyle(column)?.width;
-    stickyOffset += typeof width === "number" ? width : 0;
+    stickyOffset += getColumnStyle(column)?.minWidth ?? 0;
   }
   const lastStickyId = [...stickyLeft.keys()].pop() ?? null;
 
-  // `sticky: "right"` mirrors that on a right-edge SUFFIX. The actions column
-  // always sits last, so it pins at `right: 0` under any right-pinned column —
-  // otherwise that column would park over it.
   const stickyRight = new Map<string, number>();
   let stickyRightOffset = 0;
-  for (const column of [...visibleColumns].reverse()) {
-    if (
-      column.id !== ADMIN_ACTION_COLUMN_ID &&
-      readColumnMeta<TData>(column.columnDef.meta).sticky !== "right"
-    )
-      break;
+  for (const column of pinnedRight) {
     stickyRight.set(column.id, stickyRightOffset);
-    const width = getColumnStyle(column)?.width;
-    stickyRightOffset += typeof width === "number" ? width : 0;
+    stickyRightOffset += getColumnStyle(column)?.minWidth ?? 0;
   }
   // The actions column on its own is not a pinned block.
   if (hasActionColumn && stickyRight.size === 1) stickyRight.clear();
@@ -187,8 +212,24 @@ export function buildColumnLayout<TData>({
   // each edge get the same inset the table's outer edges have.
   const firstScrollingId = lastStickyId ? visibleColumns[stickyLeft.size]?.id ?? null : null;
   const lastScrollingId = firstStickyRightId ? visibleColumns[fillerIndex - 1]?.id ?? null : null;
+  // Numbers end at their column's right edge and text starts at its left one, so a text column after
+  // a numeric one touched it ("36,00 $ 11 окт."): it starts a step further in.
+  const aligns = visibleColumns.map(
+    (column) => readColumnMeta<TData>(column.columnDef.meta).align ?? "left"
+  );
+  const afterNumbers = new Set(
+    visibleColumns
+      .filter(
+        (column, index) =>
+          aligns[index] === "left" &&
+          aligns[index - 1] === "right" &&
+          column.id !== ADMIN_ACTION_COLUMN_ID
+      )
+      .map((column) => column.id)
+  );
   const edgePadding = (columnId: string) =>
     cn(
+      afterNumbers.has(columnId) && "pl-6",
       (columnId === lastStickyId || columnId === lastScrollingId) && "pr-4",
       (columnId === firstScrollingId || columnId === firstStickyRightId) && "pl-4"
     );
@@ -222,7 +263,8 @@ export function buildColumnLayout<TData>({
   // so the grid fills the screen; the filler only mops up whatever's left
   // over (all of it, if every column turned out sized/sticky).
   const flexibleColumnCount = visibleColumns.filter(isFlexibleColumn).length;
-  const fillerStyle = flexibleColumnCount > 0 ? { width: `${100 - fillPercent}%` } : undefined;
+  const fillerStyle =
+    flexibleColumnCount > 0 ? { width: `${100 - fillPercent}%` } : sharedSize > 0 ? { width: 0 } : undefined;
   const fillerHead = (
     <TableHead
       key="filler"

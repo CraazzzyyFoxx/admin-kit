@@ -187,6 +187,20 @@ describe("AdminTableToolbar commands", () => {
     await click(item("menuitem", "Sync catalog"));
     expect(sync).toHaveBeenCalledTimes(1);
   });
+
+  it("offers refresh beside the View menu, and inside it on a narrow table", async () => {
+    const onRefresh = vi.fn();
+    await render({ onRefresh });
+    await click(container.querySelector("button[aria-label='Refresh']")!);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    await act(async () => root.unmount());
+    await render({ onRefresh, narrow: true });
+    expect(container.querySelector("button[aria-label='Refresh']")).toBeNull();
+    await open(viewTrigger());
+    await click(item("menuitem", "Refresh"));
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("AdminTableToolbar filters on a narrow table", () => {
