@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.13.0
+- `DataTable` server mode says its own failure: the page's error with a retry inside the card, as client
+  mode does. `useListFailed` stays for a screen that has to know it too. Why: every list drew its own
+  note above the card, so the card jumped down and the failure was said twice. An app that still does
+  drops that note.
+- `DataTable`: a refresh button beside "View" (the View menu's first item on a narrow table). Server mode
+  reads the page on screen again and marks the list's other cached pages stale; client mode shows it when
+  it has `onRetry`. `onRetry` may return a promise, and the icon spins until it settles; in server mode it
+  replaces the table's own read, for a screen that shows more of the same data. Why: apps added their own
+  "Reload" command to some of their lists.
+- `DataTable` takes `notice`: a strip under the toolbar for what the reader must deal with first. Why: a
+  banner above the card pushed the whole list down.
+- `DataTable` takes `onClearFilters`, given while the screen's own filters (`filterKey`) are on: an empty
+  result then says nothing matches them and offers to clear them. Why: the table knew only its column
+  filters, so a list emptied by a chip said there was nothing yet.
+- `columnMeta({ csvExtra })`: what a cell shows besides the column's value goes to the CSV as columns of its
+  own. Why: a description moved under the name disappeared from the export of the current view.
+- Columns that all declare a `size` share the leftover width in proportion to it; a pinned column stretches
+  only when no other pin's offset counts its width. Why: on a wide window the data stood on the left with a
+  gap in front of the row's menu.
+- The actions column is 56px wide (was 80px), a text column after a numeric one starts 24px in, and a
+  right-aligned sortable head puts its arrow before the text. Why: headers did not line up with their
+  numbers, and a number touched the text after it.
+- A pinned block's edge line shows only while the table scrolls sideways.
+- Below `md` the first load draws placeholders. Why: a phone said "nothing here" while the rows loaded.
+- Auto page size counts the last row with the rule it does not draw. Why: rows measured one pixel short
+  put one row too many on the page and cut it off.
+- Auto page size remembers the row height each table measured (localStorage). Why: a table whose rows are
+  taller than the estimate asked for two page sizes on every visit, and the page flickered between them.
+- A click that only ends a text selection does not open the row.
+- The focused row has an outline instead of a ring. Why: a ring on a `<tr>` hides under pinned cells, and
+  WebKit paints none.
+
 ## 0.12.2
 - `DataTable` with `fillViewport`: when less than 240px is left under the card (a short window, a tall
   header), the scroll box is no longer held at 240px but left as tall as its rows, and the page
