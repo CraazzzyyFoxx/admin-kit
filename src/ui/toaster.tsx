@@ -1,11 +1,12 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { Check, CircleAlert, Info, TriangleAlert, X } from "lucide-react";
 import { DismissableLayer } from "radix-ui/internal";
 import { Toaster as Sonner } from "sonner";
 
 import { useTranslations } from "../lib/intl.js";
+import { focusedToast, setToaster } from "../lib/toaster-reach.js";
 import { cn } from "../lib/utils.js";
 import { buttonVariants } from "./button.js";
 import { Spinner } from "./spinner.js";
@@ -35,15 +36,27 @@ const BOTTOM = "calc(20px + var(--admin-bar-h, 0px) + var(--admin-toast-lift, 0p
  * the height of its own bottom chrome as `--admin-toast-lift`.
  *
  * It is a branch of Radix's layers: over a modal a toast can be pressed, and pressing it does not
- * close the modal under it.
+ * close the modal under it. By keyboard Alt+T goes to the toasts and Escape back.
  *
  * `theme="light"` at all times: Sonner's dark rules are unlayered and recolour the description and the
  * close button over any utility, its light ones only set variables nothing here reads.
  */
 export function Toaster() {
   const t = useTranslations("adminKit");
+  useEffect(() => {
+    // Before Radix hears it on the document and closes the modal under the toast.
+    const leaveToast = (event: KeyboardEvent) => {
+      const toast = event.key === "Escape" ? focusedToast() : null;
+      if (!toast) return;
+      event.stopPropagation();
+      // Sonner gives the focus back to where it came from.
+      toast.blur();
+    };
+    window.addEventListener("keydown", leaveToast, true);
+    return () => window.removeEventListener("keydown", leaveToast, true);
+  }, []);
   return (
-    <DismissableLayer.Branch asChild>
+    <DismissableLayer.Branch asChild ref={setToaster}>
       <Sonner
         theme="light"
         position="bottom-center"

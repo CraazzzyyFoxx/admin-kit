@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ToastsInReach } from "../lib/toaster-reach.js";
 import { cn } from "../lib/utils.js";
 import { type VariantProps } from "class-variance-authority";
 import { Spinner } from "./spinner.js";
@@ -49,6 +50,7 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = "default",
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: "default" | "sm";
@@ -65,7 +67,10 @@ function AlertDialogContent({
           className
         )}
         {...props}
-      />
+      >
+        {children}
+        <ToastsInReach />
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   );
 }

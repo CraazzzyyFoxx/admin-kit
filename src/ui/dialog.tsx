@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ToastsInReach } from "../lib/toaster-reach.js";
 import { cn } from "../lib/utils.js";
 import { XIcon } from "lucide-react";
 import { useTranslations } from "../lib/intl.js";
@@ -41,7 +42,7 @@ const PANEL_FOOTER_CLASS = "shrink-0 border-t border-border px-5 py-3";
 /**
  * The one close control of a modal: a quiet 28px icon button in the top-trailing corner, centred
  * on the title's first line; `DialogHeader` keeps clear of it. A `panel` sits closer to the
- * corner. A sheet mounts the same one.
+ * corner. A sheet mounts the same one, and `ToastsInReach` with it.
  */
 export function ModalCloseButton({ variant }: { variant: PanelVariant }) {
   const t = useTranslations("adminKit.common");
@@ -109,6 +110,7 @@ function DialogContent({
       >
         {children}
         {showCloseButton && <ModalCloseButton variant={variant} />}
+        <ToastsInReach />
       </DialogPrimitive.Content>
     </DialogPortal>
   );
@@ -194,5 +196,6 @@ export {
   DialogOverlay,
   DialogPortal,
   DialogTitle,
-  DialogTrigger
+  DialogTrigger,
+  ToastsInReach
 };
