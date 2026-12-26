@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.14.0
+- `Toaster` (`ui/toaster`) and `notify` (`kit/notify`). A confirmation is one line at the foot of the page that
+  leaves by itself, the new one replacing the old; a problem is a card with what failed, why and what to do,
+  and it stays until it is closed. The same problem again counts up. Why: an app's toasts were one box in
+  four colours, and "Saved" looked like "Not deleted". An app drops its own Sonner `Toaster` and mounts
+  this one inside `AdminKitProvider`.
+- `mutationFailures` and `queryFailures` (`kit/request-failures`), configs for react-query's caches: a failed
+  mutation is one toast under its `meta.errorTitle`, gone when the same action works; a failed first load is
+  a toast only when no screen says it, one card for the whole page. Why: a global handler plus an `onError`
+  said one failure twice, and a list its own error plus a toast. `meta.retrySafe` offers "Retry" where a
+  repeat is harmless; any other write without an answer offers to refresh the data and check first.
+- A toast can be pressed over an open modal, and pressing it leaves the modal open. Why: the modal took the
+  click on the toast's close button and closed itself.
+- `SaveBar` and the table's bulk bar publish their height as `--admin-bar-h`; toasts stand above them. Why:
+  a toast landed on Discard and Save.
+- **Breaking.** `describeError` may leave `message` out, and `useDescribeError()` returns a resolved failure:
+  `message` is always there, worded by the kind of failure (no connection, unavailable, no permission, …) in
+  en and ru when the app has no words of its own. `ErrorDescription` gains `kind`, `write` and `detail`
+  (the server's text, kept under "Details"). An app whose API messages are not written for the reader stops
+  passing them as `message` and passes them as `detail`.
+- **Breaking.** `LoadErrorNote` says the reason whenever it has an `error`; `showMessage` is gone. The generic
+  sentence stays for a note without one. Why: "check your connection" was the text of a missing permission.
+- `AdminKitProvider` takes `onSignIn`: the toast about an ended session offers it.
+
 ## 0.13.0
 - `DataTable` server mode says its own failure: the page's error with a retry inside the card, as client
   mode does. `useListFailed` stays for a screen that has to know it too. Why: every list drew its own
