@@ -19,7 +19,8 @@
   `message` is always there, worded by the kind of failure (no connection, unavailable, no permission, …) in
   en and ru when the app has no words of its own. `ErrorDescription` gains `kind`, `write` and `detail`
   (the server's text, kept under "Details"). An app whose API messages are not written for the reader stops
-  passing them as `message` and passes them as `detail`.
+  passing them as `message` and passes them as `detail`. A field, a save bar or a dialog has no "Details", so
+  the resolved `message` of a refused write ends with that text; `reason` is `message` without it.
 - **Breaking.** `LoadErrorNote` says the reason whenever it has an `error`; `showMessage` is gone. The generic
   sentence stays for a note without one. Why: "check your connection" was the text of a missing permission.
 - `AdminKitProvider` takes `onSignIn`: the toast about an ended session offers it.

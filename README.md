@@ -131,7 +131,9 @@ import { nextAdapter } from "@craazzzyyfoxx/admin-kit/next";
 
 `describeError(error)` says what the app knows: `message` only when it is written for the reader (left out, the
 kit words the failure by `status` or `kind`), `detail` for the server's own text, `requestId`, and `write` for a
-request that may have changed something. `useDescribeError()` gives a component the resolved result.
+request that may have changed something. `useDescribeError()` gives a component the resolved result: `message` is
+all there is to say, the server's text included when a write was refused and the app has no words for it; `reason`
+leaves that text out, for a place that shows `detail` itself.
 
 Another router supplies its own `AdminKitAdapter` (`usePathname`, `useSearchParams`, `useRouter`,
 `Link`, `useTranslations`): a module constant, because the kit calls its hooks as hooks.

@@ -29,7 +29,7 @@ export function FailureTitle({
   const describeError = useDescribeError();
   return (
     <>
-      {title ?? describeError(error, { repeatable }).message}
+      {title ?? describeError(error, { repeatable }).reason}
       {count > 1 ? (
         <span className="ms-1.5 text-label font-medium tabular-nums text-admin-muted">
           {t("times", { count })}
@@ -78,7 +78,7 @@ export function FailureBody({
   const tCommon = useTranslations("adminKit.common");
   const tErrors = useTranslations("adminKit.errors");
   const signIn = useSignIn();
-  const { message, kind, generic, status, requestId, detail } = useDescribeError()(error, {
+  const { reason, kind, generic, status, requestId, detail } = useDescribeError()(error, {
     repeatable: Boolean(retry)
   });
 
@@ -97,7 +97,7 @@ export function FailureBody({
 
   return (
     <>
-      {titled ? <p>{message}</p> : null}
+      {titled ? <p>{reason}</p> : null}
       {more ? <p className="mt-1.5">{more}</p> : null}
       {canRetry || canRefresh || canSignIn || facts.length > 0 ? (
         <div className="mt-3 flex flex-wrap gap-1.5">

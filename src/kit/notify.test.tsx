@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AdminKitProvider, type ErrorDescription } from "../provider.js";
+import { AdminKitProvider, useDescribeError, type ErrorDescription } from "../provider.js";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog.js";
 import { Toaster } from "../ui/toaster.js";
 import { notify } from "./notify.js";
@@ -92,6 +92,23 @@ describe("notify", () => {
     await screen.findByText("An ended session");
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(signIn).toHaveBeenCalledOnce();
+  });
+
+  it("a refusal the app has no words for keeps the server's text: under Details, or in line where there are none", async () => {
+    const refused = new HttpError("x", { status: 422, write: true, detail: "must be an https link" });
+    const Field = () => <output>{useDescribeError()(refused).message}</output>;
+    mount();
+    render(
+      <AdminKitProvider describeError={describeError}>
+        <Field />
+      </AdminKitProvider>
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The server did not accept these values. Check them and try again. Server said: must be an https link"
+    );
+
+    act(() => void notify.apiError(refused, { title: "Could not save" }));
+    expect(await card("Could not save")).not.toHaveTextContent("https");
   });
 
   it("without a title the reason is the heading, said once", async () => {

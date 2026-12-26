@@ -43,7 +43,13 @@ export interface ErrorDescription {
 
 /** What the kit shows for a failed request. */
 export interface ResolvedError extends ErrorDescription {
+  /**
+   * All there is to tell the reader, for a place without "Details" (a field, a save bar, a dialog): a refused write the
+   * app has no words for ends with the server's own text.
+   */
   message: string;
+  /** `message` without the server's text, for a place that keeps `detail` apart. */
+  reason: string;
   kind: FailureKind;
   /** The wording is the kit's: the app had none for this failure. */
   generic: boolean;
@@ -182,14 +188,17 @@ export function useDescribeError() {
         (described.status === undefined
           ? "unknown"
           : (KIND_BY_STATUS[described.status] ?? (described.status >= 500 ? "server" : "unknown")));
+      const { status, write, detail } = described;
       const generic = !described.message;
-      const checkFirst = described.write && NO_ANSWER[kind] && !repeatable;
+      const checkFirst = write && NO_ANSWER[kind] && !repeatable;
+      const reason = described.message || (checkFirst ? `${t(kind)} ${t("checkFirst")}` : t(kind));
+      const refused = generic && detail && write !== false && status !== undefined && status < 500;
       return {
         ...described,
         kind,
         generic,
-        message:
-          described.message || (checkFirst ? `${t(kind)} ${t("checkFirst")}` : t(kind))
+        reason,
+        message: refused ? `${reason} ${t("serverText")}: ${detail}` : reason
       };
     },
     [describeError, t]
