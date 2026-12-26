@@ -45,10 +45,19 @@ const actionOf = (meta: MutationFailureMeta | undefined, variables: unknown) => 
   row: meta?.errorRow?.(variables as never)
 });
 
-/** The page each mutation was sent from. */
-const sentFrom = new WeakMap<object, string>();
+/** Retry-safe writes under way, by the page and the title they were sent under, while nothing has gone through since. */
+const repeatable = new Map<object, { page: string; title?: string }>();
 /** Mutations a card is sending again. */
 const repeated = new WeakSet<object>();
+
+/** A repeat of anything sent earlier could undo what has just gone through. The rows of one "Retry" leave each other alone. */
+function outdateRepeats(mutation: object, title: string | undefined) {
+  const again = repeated.delete(mutation);
+  for (const [other, sent] of repeatable) {
+    if (!(again && repeated.has(other) && sent.title === title)) repeatable.delete(other);
+  }
+  withdrawRetries(again ? { title } : undefined);
+}
 
 /**
  * `new MutationCache(mutationFailures)`: every failed mutation is one toast under its
@@ -56,31 +65,35 @@ const repeated = new WeakSet<object>();
  * `onError` is for rolling back, never for a second toast.
  */
 export const mutationFailures: MutationCacheConfig = {
-  onMutate: (_variables, mutation) => {
-    sentFrom.set(mutation, window.location.pathname);
+  onMutate: (variables, mutation) => {
+    const meta = mutation.options.meta as MutationFailureMeta | undefined;
+    if (meta?.retrySafe) {
+      repeatable.set(mutation, { page: window.location.pathname, title: actionOf(meta, variables).title });
+    }
   },
   onError: (error, variables, _result, mutation, { client }) => {
+    const sent = repeatable.get(mutation);
+    repeatable.delete(mutation);
     repeated.delete(mutation);
     const meta = mutation.options.meta as MutationFailureMeta | undefined;
     if (meta?.suppressErrorToast) return;
-    // The heading does not say which row it was: on another page a repeat would touch what is not on screen.
-    const repeatable = meta?.retrySafe && sentFrom.get(mutation) === window.location.pathname;
     notify.apiError(error, {
       ...actionOf(meta, variables),
-      retry: repeatable
-        ? () => {
-            repeated.add(mutation);
-            return mutation.execute(variables);
-          }
-        : undefined,
+      // The heading does not say which row it was: on another page a repeat would touch what is not on screen.
+      retry:
+        sent?.page === window.location.pathname
+          ? () => {
+              repeated.add(mutation);
+              return mutation.execute(variables);
+            }
+          : undefined,
       refresh: () => client.invalidateQueries()
     });
   },
   onSuccess: (_data, variables, _result, mutation) => {
     const action = actionOf(mutation.options.meta as MutationFailureMeta | undefined, variables);
     if (action.title !== undefined) settleFailure(action);
-    // Two repeats side by side leave each other alone.
-    if (!repeated.delete(mutation)) withdrawRetries();
+    outdateRepeats(mutation, action.title);
   }
 };
 

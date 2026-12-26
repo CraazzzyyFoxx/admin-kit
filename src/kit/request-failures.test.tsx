@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   MutationCache,
   QueryCache,
@@ -142,6 +142,41 @@ describe("mutationFailures", () => {
     press("Other");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).toBeNull());
     expect(screen.getByRole("button", { name: "Refresh data" })).toBeInTheDocument();
+  });
+
+  it("a failure that comes after something else has gone through offers no repeat", async () => {
+    const late = Promise.withResolvers<never>();
+    mount(<Rows run={() => late.promise} />);
+    press("Row 1");
+    press("Other");
+    await settle(0);
+    await act(async () => late.reject(outage()));
+    expect(await screen.findByText("Could not switch on")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+  it("a repeat that works takes the offer off other actions, and leaves it to the rows sent along with it", async () => {
+    const answers: Record<number, (Error | null)[]> = { 1: [outage(), null], 2: [outage(), outage()] };
+    const answer = async (id: number) => {
+      const error = answers[id].shift();
+      if (error) throw error;
+    };
+    mount(
+      <>
+        <Rows run={answer} />
+        <Save run={() => Promise.reject(outage())} meta={{ errorTitle: "Could not save", retrySafe: true }} />
+      </>
+    );
+    press("Save");
+    await screen.findByText("Could not save");
+    press("Row 1");
+    press("Row 2");
+    await screen.findByText("×2");
+    const rows = screen.getByText("Could not switch on").closest<HTMLElement>("[data-sonner-toast]")!;
+    const save = screen.getByText("Could not save").closest<HTMLElement>("[data-sonner-toast]")!;
+    fireEvent.click(within(rows).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(within(save).queryByRole("button", { name: "Retry" })).toBeNull());
+    expect(await within(rows).findByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("the details are those of a failure still on the card", async () => {

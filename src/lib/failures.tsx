@@ -6,7 +6,7 @@ export interface FailureOptions {
   title?: string;
   /** More to say under the reason: the steps that come first. */
   description?: string;
-  /** @internal Which row it did not work on, for a control that every row of a list has. */
+  /** Which row it did not work on, for a control that every row of a list has: the mutation's `meta.errorRow`. */
   row?: string | number;
   /** @internal Sends the same request again. What comes of it is reported or settled by the cache that sent it. */
   retry?: () => Promise<unknown> | void;
@@ -76,8 +76,9 @@ export function settleFailure(done: Action) {
 }
 
 /** Something else has gone through, or the reader has left the page: a repeat could undo it, or touch what is not on screen. */
-export function withdrawRetries() {
+export function withdrawRetries(except?: Action) {
   for (const [key, card] of cards) {
+    if (except && card.action === actionOf(except)) continue;
     const offered = [...card.failures.values()].filter((failure) => !failure.read && failure.retry);
     if (offered.length === 0) continue;
     for (const failure of offered) failure.retry = undefined;
@@ -170,7 +171,7 @@ function draw(key: string, card: FailureCard) {
         onOpenChange={(open) => change({ open })}
         onDone={() => close(key, card)}
       />
-      {repeat ? <LeavesWithPage onLeave={read ? () => close(key, card) : withdrawRetries} /> : null}
+      {repeat ? <LeavesWithPage onLeave={read ? () => close(key, card) : () => withdrawRetries()} /> : null}
     </>
   );
 }
