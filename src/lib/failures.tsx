@@ -9,7 +9,9 @@ export interface FailureOptions {
   /** Which row it did not work on, for a control that every row of a list has: the mutation's `meta.errorRow`. */
   row?: string | number;
   /** @internal Sends the same request again. What comes of it is reported or settled by the cache that sent it. */
-  retry?: () => Promise<unknown> | void;
+  retry?: (press: object) => Promise<unknown> | void;
+  /** @internal The press of "Retry" that sent it again: what one press sends stays on offer together. */
+  press?: object;
   /** @internal Reads the screen's data again: offered where the failure means that what is on screen may be stale. */
   refresh?: () => unknown;
 }
@@ -76,10 +78,11 @@ export function settleFailure(done: Action) {
 }
 
 /** Something else has gone through, or the reader has left the page: a repeat could undo it, or touch what is not on screen. */
-export function withdrawRetries(except?: Action) {
+export function withdrawRetries(except?: object) {
   for (const [key, card] of cards) {
-    if (except && card.action === actionOf(except)) continue;
-    const offered = [...card.failures.values()].filter((failure) => !failure.read && failure.retry);
+    const offered = [...card.failures.values()].filter(
+      ({ read, retry, press }) => !read && retry && !(except && press === except)
+    );
     if (offered.length === 0) continue;
     for (const failure of offered) failure.retry = undefined;
     draw(key, card);
@@ -108,7 +111,7 @@ export function sayOnPage(reason: string) {
       const silent = cards.get(key);
       if (!silent || onPage.has(reason)) return;
       close(key, silent);
-      for (const { retry } of silent.failures.values()) void Promise.resolve(retry?.()).catch(() => {});
+      for (const { retry } of silent.failures.values()) void Promise.resolve(retry?.({})).catch(() => {});
     });
   };
 }
@@ -143,8 +146,10 @@ function draw(key: string, card: FailureCard) {
   const repeat =
     retries.length > 0
       ? async () => {
+          const press = {};
+          for (const failure of failures) failure.press = press;
           change({ busy: true });
-          await Promise.allSettled(retries.map((retry) => retry()));
+          await Promise.allSettled(retries.map((retry) => retry(press)));
           change({ busy: false });
         }
       : undefined;

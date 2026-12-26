@@ -45,18 +45,19 @@ const actionOf = (meta: MutationFailureMeta | undefined, variables: unknown) => 
   row: meta?.errorRow?.(variables as never)
 });
 
-/** Retry-safe writes under way, by the page and the title they were sent under, while nothing has gone through since. */
-const repeatable = new Map<object, { page: string; title?: string }>();
-/** Mutations a card is sending again. */
-const repeated = new WeakSet<object>();
+/** Retry-safe writes under way, by the page they were sent from, while nothing has gone through since. */
+const repeatable = new Map<object, string>();
+/** Mutations a card is sending again, by the press of "Retry" that sent them. */
+const repeated = new WeakMap<object, object>();
 
-/** A repeat of anything sent earlier could undo what has just gone through. The rows of one "Retry" leave each other alone. */
-function outdateRepeats(mutation: object, title: string | undefined) {
-  const again = repeated.delete(mutation);
-  for (const [other, sent] of repeatable) {
-    if (!(again && repeated.has(other) && sent.title === title)) repeatable.delete(other);
+/** A repeat of anything sent earlier could undo what has just gone through. What one press sent leaves each other alone. */
+function outdateRepeats(mutation: object) {
+  const press = repeated.get(mutation);
+  repeated.delete(mutation);
+  for (const other of repeatable.keys()) {
+    if (!(press && repeated.get(other) === press)) repeatable.delete(other);
   }
-  withdrawRetries(again ? { title } : undefined);
+  withdrawRetries(press);
 }
 
 /**
@@ -65,25 +66,25 @@ function outdateRepeats(mutation: object, title: string | undefined) {
  * `onError` is for rolling back, never for a second toast.
  */
 export const mutationFailures: MutationCacheConfig = {
-  onMutate: (variables, mutation) => {
+  onMutate: (_variables, mutation) => {
     const meta = mutation.options.meta as MutationFailureMeta | undefined;
-    if (meta?.retrySafe) {
-      repeatable.set(mutation, { page: window.location.pathname, title: actionOf(meta, variables).title });
-    }
+    if (meta?.retrySafe) repeatable.set(mutation, window.location.pathname);
   },
   onError: (error, variables, _result, mutation, { client }) => {
-    const sent = repeatable.get(mutation);
+    const page = repeatable.get(mutation);
+    const press = repeated.get(mutation);
     repeatable.delete(mutation);
     repeated.delete(mutation);
     const meta = mutation.options.meta as MutationFailureMeta | undefined;
     if (meta?.suppressErrorToast) return;
     notify.apiError(error, {
       ...actionOf(meta, variables),
+      press,
       // The heading does not say which row it was: on another page a repeat would touch what is not on screen.
       retry:
-        sent?.page === window.location.pathname
-          ? () => {
-              repeated.add(mutation);
+        page === window.location.pathname
+          ? (next) => {
+              repeated.set(mutation, next);
               return mutation.execute(variables);
             }
           : undefined,
@@ -93,7 +94,7 @@ export const mutationFailures: MutationCacheConfig = {
   onSuccess: (_data, variables, _result, mutation) => {
     const action = actionOf(mutation.options.meta as MutationFailureMeta | undefined, variables);
     if (action.title !== undefined) settleFailure(action);
-    outdateRepeats(mutation, action.title);
+    outdateRepeats(mutation);
   }
 };
 

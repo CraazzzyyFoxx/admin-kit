@@ -179,6 +179,25 @@ describe("mutationFailures", () => {
     expect(await within(rows).findByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
+  it("two reasons of one action are two offers: a repeat of one takes the other away", async () => {
+    const locked = () => Object.assign(new Error("gateway"), { status: 502 });
+    const answers: Record<number, (Error | null)[]> = { 1: [outage(), null], 2: [locked()] };
+    const answer = async (id: number) => {
+      const error = answers[id].shift();
+      if (error) throw error;
+    };
+    mount(<Rows run={answer} />);
+    press("Row 1");
+    await screen.findByText("Could not switch on");
+    press("Row 2");
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Retry" })).toHaveLength(2));
+    const cards = [...document.querySelectorAll<HTMLElement>("[data-sonner-toast]")];
+    const first = cards.find((node) => node.textContent?.includes("The service is unavailable right now."))!;
+    fireEvent.click(within(first).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.getAllByText("Could not switch on")).toHaveLength(1));
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
   it("the details are those of a failure still on the card", async () => {
     const answers: Record<number, Error[]> = {
       1: [Object.assign(new Error("boom"), { status: 500, requestId: "first" })],
