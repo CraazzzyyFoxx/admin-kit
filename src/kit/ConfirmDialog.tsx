@@ -76,7 +76,8 @@ export function ConfirmDialog({
   const typedOk = intent.requireTyped === undefined || typed.trim() === intent.requireTyped;
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    // The answer is still on its way: Escape must not hide where a refusal will be said.
+    <AlertDialog open={open} onOpenChange={pending ? undefined : onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <div className="flex items-center gap-2">
