@@ -114,7 +114,7 @@ declare module "@tanstack/react-query" {
 | `{ suppressErrorToast: true }` | the form, the dialog or the `SaveBar` says it |
 
 A read that failed gets no toast when its `error` reaches a `LoadErrorNote` or a `DataTable`; a screen with a
-state of its own calls `useErrorShown(error)`. Outside react-query: `notify.apiError(error, { title, retry, refresh })`.
+state of its own calls `useErrorShown(error)`. A note over several reads takes an array of their errors. Outside react-query: `notify.apiError(error, { title, retry, refresh })`.
 
 **Provider.** Optional: without it a failed request shows the `Error`'s message, and the kit runs
 on `browserAdapter`: the History API (a change is announced as `popstate`), a plain `<a>` and

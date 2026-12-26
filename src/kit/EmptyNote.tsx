@@ -85,14 +85,17 @@ export function LoadErrorNote({
   onRetry
 }: Readonly<{
   title?: string;
-  /** The query's `error`: the reason, the HTTP status and a copyable request id; the failure then gets no toast. */
+  /**
+   * The query's `error`: the reason, the HTTP status and a copyable request id; the failure then gets no toast. A note
+   * over several queries takes an array of their errors and describes the first.
+   */
   error?: unknown;
   /** Without it the note offers no retry. */
   onRetry?: () => void;
 }>) {
   const t = useTranslations("adminKit.common");
   const describeError = useDescribeError();
-  useErrorShown(error);
+  const described = useErrorShown(error);
   return (
     <div role="alert">
       <EmptyNote
@@ -107,8 +110,8 @@ export function LoadErrorNote({
           ) : undefined
         }
       >
-        {error == null ? t("pageState.error.description") : describeError(error).message}
-        <ErrorDetails error={error} />
+        {described == null ? t("pageState.error.description") : describeError(described).message}
+        <ErrorDetails error={described} />
       </EmptyNote>
     </div>
   );

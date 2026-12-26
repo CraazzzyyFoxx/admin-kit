@@ -54,11 +54,16 @@ export const mutationFailures: MutationCacheConfig = {
 /** Errors a screen shows in place of its data. */
 const shown = new WeakSet<object>();
 
-/** Marks a failed read as said by the screen itself, so it gets no toast. */
-export function useErrorShown(error: unknown) {
+/**
+ * Marks a failed read as said by the screen itself, so it gets no toast. A screen over several reads passes an array of
+ * their errors: all are marked, and the first one is returned, the one to describe.
+ */
+export function useErrorShown(error: unknown): unknown {
+  const errors: unknown[] = Array.isArray(error) ? error : [error];
   useEffect(() => {
-    if (typeof error === "object" && error !== null) shown.add(error);
-  }, [error]);
+    for (const one of errors) if (typeof one === "object" && one !== null) shown.add(one);
+  });
+  return errors.find((one) => one != null);
 }
 
 /** Long enough for the screen to draw its own error, too short to notice before the toast. */

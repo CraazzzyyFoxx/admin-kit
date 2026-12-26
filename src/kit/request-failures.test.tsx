@@ -98,6 +98,20 @@ describe("queryFailures", () => {
     expect(document.querySelector("[data-sonner-toast]")).toBeNull();
   });
 
+  it("a note over several reads keeps every one of them out of the toasts", async () => {
+    reads.teams = () => Promise.reject(outage());
+    reads.stages = () => Promise.reject(outage());
+    function Both() {
+      const teams = useQuery({ queryKey: ["teams"], queryFn: () => reads.teams() });
+      const stages = useQuery({ queryKey: ["stages"], queryFn: () => reads.stages() });
+      return teams.isError || stages.isError ? <LoadErrorNote error={[teams.error, stages.error]} /> : null;
+    }
+    mount(<Both />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The service is unavailable right now.");
+    await settle(400);
+    expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+  });
+
   it("shares one card between the reads nobody shows, and one retry brings them all back", async () => {
     let down = true;
     reads.teams = async () => (down ? Promise.reject(outage()) : "teams");
