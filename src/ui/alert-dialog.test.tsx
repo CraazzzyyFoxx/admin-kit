@@ -21,6 +21,20 @@ const open = (action: React.ReactNode) =>
     </AlertDialog>
   );
 
+it("AlertDialogContent with asChild takes its one child as the box", () => {
+  render(
+    <AlertDialog open>
+      <AlertDialogContent asChild>
+        <section>
+          <AlertDialogTitle>Title</AlertDialogTitle>
+          <AlertDialogDescription>Description</AlertDialogDescription>
+        </section>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+  expect(screen.getByRole("alertdialog").tagName).toBe("SECTION");
+});
+
 describe("AlertDialogAction", () => {
   it("a loading action is busy, disabled and shows a spinner first", () => {
     open(<AlertDialogAction loading>Delete</AlertDialogAction>);

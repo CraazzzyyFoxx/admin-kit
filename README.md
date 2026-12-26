@@ -97,7 +97,9 @@ import { Toaster } from "@craazzzyyfoxx/admin-kit/ui/toaster";
 
 new QueryClient({
   mutationCache: new MutationCache(mutationFailures),
-  queryCache: new QueryCache(queryFailures((error, query) => false /* true: say nothing */))
+  queryCache: new QueryCache(queryFailures((error, query) => false /* true: say nothing */)),
+  // By default a write made offline waits without a word and goes out by itself when the network is back.
+  defaultOptions: { mutations: { networkMode: "always" } }
 });
 
 declare module "@tanstack/react-query" {
@@ -109,9 +111,10 @@ declare module "@tanstack/react-query" {
 
 | `meta` | The failure |
 | --- | --- |
-| `{ errorTitle: t("renameError") }` | a card under this heading; the same action working later on the same thing (the ids among the variables) takes it away. A function when the heading depends on what was sent |
-| `{ errorTitle, retrySafe: true }` | the card offers "Retry" until the reader leaves the page. Only for a one-click control that sets a value on one row, or removes it, by the row's own id: a repeated list or document undoes what others changed since, and "the current" image may be another one by now. A dialog and an editor have a button of their own |
-| `{ suppressErrorToast: true }` | the form, the dialog or the `SaveBar` says it |
+| `{ errorTitle: t("renameError") }` | a card under this heading; the same action working later takes it away. A function when the heading depends on what was sent |
+| `{ errorTitle, errorRow: ({ id }) => id }` | the same for a control that every row of a list has: only a success on the same row takes the failure away |
+| `{ errorTitle, retrySafe: true }` | the card offers "Retry" until the reader leaves the page or something else goes through. Only for a one-click control that sets a value on one row, or removes it, by the row's own id: a repeated list or document undoes what others changed since, and "the current" image may be another one by now. A dialog and an editor have a button of their own |
+| `{ suppressErrorToast: true }` | the form, the dialog or the `SaveBar` says it. With an `errorTitle` too: the mutation's own `onError` toasts under that title, and a success takes it away |
 
 A read that failed gets no toast when its `error` reaches a `LoadErrorNote` or a `DataTable`; a screen with a
 state of its own calls `useErrorShown(error)`. A note over several reads takes an array of their errors. The

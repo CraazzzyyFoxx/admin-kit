@@ -29,6 +29,8 @@ const card = (text: string) => screen.findByText(text).then((node) => node.close
 const buttons = (node: HTMLElement) =>
   [...node.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent);
 
+const settled = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+
 afterEach(async () => {
   await act(async () => {
     toast.dismiss();
@@ -46,7 +48,7 @@ describe("notify", () => {
     await waitFor(() => expect(screen.queryByText("Stage saved")).toBeNull());
   });
 
-  it("the same problem counts up, another reason gets a card of its own, and a closed one starts over", async () => {
+  it("the same problem counts up, another reason of it takes the card's place, and a closed one starts over", async () => {
     mount();
     const locked = new HttpError("locked", { status: 409, message: "The stage is locked." });
     act(() => void notify.apiError(locked, { title: "Could not save" }));
@@ -56,13 +58,14 @@ describe("notify", () => {
 
     act(() => void notify.apiError(new HttpError("gone", { status: 404 }), { title: "Could not save" }));
     await screen.findByText("This no longer exists. Refresh the data and check.");
-    expect(screen.getAllByText("The stage is locked.")).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByText("The stage is locked.")).toBeNull());
 
-    fireEvent.click((await card("The stage is locked.")).querySelector('[aria-label="Close"]')!);
+    fireEvent.click((await card("Could not save")).querySelector('[aria-label="Close"]')!);
     // Within Sonner's exit: an update to the closing toast would be lost with it.
-    act(() => void notify.apiError(locked, { title: "Could not save" }));
-    await waitFor(() => expect(screen.getAllByText("The stage is locked.")).toHaveLength(1));
-    expect(screen.queryByText("×3")).toBeNull();
+    act(() => void notify.apiError(new HttpError("gone", { status: 404 }), { title: "Could not save" }));
+    await settled(300);
+    expect(screen.getAllByText("Could not save")).toHaveLength(1);
+    expect(screen.queryByText("×2")).toBeNull();
   });
 
   it("offers the one button that helps", async () => {

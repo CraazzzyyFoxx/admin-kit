@@ -14,18 +14,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminKitProvider, browserAdapter } from "../provider.js";
 import { Toaster } from "../ui/toaster.js";
 import { LoadErrorNote } from "./EmptyNote.js";
+import { notify } from "./notify.js";
 import { mutationFailures, queryFailures, type MutationFailureMeta } from "./request-failures.js";
 
 const outage = () => Object.assign(new Error("service unavailable"), { status: 503 });
-const describeError = (error: unknown) => ({ status: (error as { status?: number }).status, write: true });
+const describeError = (error: unknown) => {
+  const { status, requestId } = error as { status?: number; requestId?: string };
+  return { status, requestId, write: true, detail: requestId && "boom" };
+};
 
+const signedOut = (error: unknown) => (error as { status?: number }).status === 401;
 const mount = (ui: React.ReactNode) =>
   render(
     <QueryClientProvider
       client={
         new QueryClient({
           mutationCache: new MutationCache(mutationFailures),
-          queryCache: new QueryCache(queryFailures()),
+          queryCache: new QueryCache(queryFailures(signedOut)),
           defaultOptions: { queries: { retry: false } }
         })
       }
@@ -75,17 +80,24 @@ describe("mutationFailures", () => {
     expect(run).toHaveBeenCalledTimes(2);
   });
 
-  /** One switch per row, all under one title: the server answers each request in turn. */
-  function Rows({ run }: { run: (id: number) => Promise<unknown> }) {
+  /** One switch per row, all under one title, and one more control on the page. */
+  function Rows({ run, details }: { run: (id: number) => Promise<unknown>; details?: boolean }) {
     const enable = useMutation({
       mutationFn: ({ id }: { id: number; enabled: boolean }) => run(id),
-      meta: { errorTitle: "Could not switch on", retrySafe: true }
+      meta: { errorTitle: "Could not switch on", errorRow: ({ id }: { id: number }) => id, retrySafe: true }
     });
-    return [1, 2].map((id) => (
-      <button key={id} onClick={() => enable.mutate({ id, enabled: true })}>
-        Row {id}
-      </button>
-    ));
+    const other = useMutation({ mutationFn: async () => "saved" });
+    return (
+      <>
+        {[1, 2].map((id) => (
+          <button key={id} onClick={() => enable.mutate({ id, enabled: true })}>
+            Row {id}
+          </button>
+        ))}
+        <button onClick={() => other.mutate()}>Other</button>
+        {details ? "details" : null}
+      </>
+    );
   }
 
   it("rows that failed alike share a card: one retry repeats each, and a row that works leaves the other on it", async () => {
@@ -96,18 +108,71 @@ describe("mutationFailures", () => {
     press("Row 2");
     expect(await screen.findByText("×2")).toBeInTheDocument();
 
-    down = false;
-    press("Row 2");
-    await waitFor(() => expect(screen.queryByText("×2")).toBeNull());
-    expect(screen.getByText("Could not switch on")).toBeInTheDocument();
-
     run.mockClear();
     press("Retry");
+    await waitFor(() => expect(run.mock.calls).toEqual([[1], [2]]));
+    // Both failed again, and both can still be repeated.
+    expect(await screen.findByText("×4")).toBeInTheDocument();
+
+    down = false;
+    press("Row 2");
+    await waitFor(() => expect(screen.queryByText(/×/)).toBeNull());
+    expect(screen.getByText("Could not switch on")).toBeInTheDocument();
+    // Row 2 has gone through since: a repeat of the older request is not offered any more.
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+
+    press("Row 1");
     await waitFor(() => expect(screen.queryByText("Could not switch on")).toBeNull());
-    expect(run.mock.calls).toEqual([[1]]);
   });
 
-  it("a repeat refused for another reason changes the card, and its details are of the last attempt", async () => {
+  it("one retry brings every row back, and a success elsewhere on the page takes the offer away", async () => {
+    let down = true;
+    const run = vi.fn(async (id: number) => (down ? Promise.reject(outage()) : id));
+    mount(<Rows run={run} />);
+    press("Row 1");
+    press("Row 2");
+    await screen.findByText("×2");
+    down = false;
+    press("Retry");
+    await waitFor(() => expect(screen.queryByText("Could not switch on")).toBeNull());
+
+    down = true;
+    press("Row 1");
+    await screen.findByRole("button", { name: "Retry" });
+    press("Other");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Refresh data" })).toBeInTheDocument();
+  });
+
+  it("the details are those of a failure still on the card", async () => {
+    const answers: Record<number, Error[]> = {
+      1: [Object.assign(new Error("boom"), { status: 500, requestId: "first" })],
+      2: [Object.assign(new Error("boom"), { status: 500, requestId: "second" })]
+    };
+    mount(<Rows run={async (id) => { const error = answers[id].shift(); if (error) throw error; }} />);
+    press("Row 1");
+    press("Row 2");
+    await screen.findByText("×2");
+    press("Row 2");
+    await waitFor(() => expect(screen.queryByText("×2")).toBeNull());
+    press("Details");
+    expect(await screen.findByText("first")).toBeInTheDocument();
+  });
+
+  it("without rows a success of the action takes its failure away, whatever was sent", async () => {
+    const run = vi.fn().mockRejectedValueOnce(Object.assign(new Error("taken"), { status: 409 })).mockResolvedValueOnce(undefined);
+    function Rename() {
+      const rename = useMutation({ mutationFn: (name: string) => run(name), meta: { errorTitle: "Could not rename" } });
+      return ["A", "B"].map((name) => <button key={name} onClick={() => rename.mutate(name)}>{name}</button>);
+    }
+    mount(<Rename />);
+    press("A");
+    await screen.findByText("Could not rename");
+    press("B");
+    await waitFor(() => expect(screen.queryByText("Could not rename")).toBeNull());
+  });
+
+  it("a repeat refused for another reason changes the card", async () => {
     const answers = [outage(), outage(), Object.assign(new Error("locked by another"), { status: 409 })];
     mount(<Rows run={() => Promise.reject(answers.shift())} />);
     press("Row 1");
@@ -121,17 +186,42 @@ describe("mutationFailures", () => {
     expect(screen.queryByText("×2")).toBeNull();
   });
 
-  it("the repeat stays on the page it was offered on", async () => {
-    mount(<Rows run={() => Promise.reject(outage())} />);
+  it("the repeat stays on the page the action was done on", async () => {
+    const page = window.location.href;
+    const router = browserAdapter.useRouter();
+    const late = Promise.withResolvers<never>();
+    const answers = [Promise.reject(outage()), late.promise];
+    mount(<Rows run={() => answers.shift()!} />);
     press("Row 1");
     await screen.findByRole("button", { name: "Retry" });
 
-    const page = window.location.href;
-    act(() => browserAdapter.useRouter().push("/elsewhere"));
+    act(() => router.push("/elsewhere"));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).toBeNull());
     expect(screen.getByText("Could not switch on")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Refresh data" })).toBeInTheDocument();
-    act(() => browserAdapter.useRouter().replace(page));
+
+    // Asked for here, refused after the reader has gone back.
+    press("Row 2");
+    act(() => router.push("/"));
+    await act(async () => late.reject(outage()));
+    expect(await screen.findByText("×2")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    act(() => router.replace(page));
+  });
+
+  it("a success takes away the toast the mutation's own handler showed under its title", async () => {
+    const run = vi.fn().mockRejectedValueOnce(outage()).mockResolvedValueOnce(undefined);
+    mount(
+      <Save
+        run={run}
+        meta={{ suppressErrorToast: true, errorTitle: "Could not send" }}
+        onError={() => notify.apiError(outage(), { title: "Could not send" })}
+      />
+    );
+    press("Save");
+    await screen.findByText("Could not send");
+    press("Save");
+    await waitFor(() => expect(screen.queryByText("Could not send")).toBeNull());
   });
 
   it("a request that was called off is not a failure", async () => {
@@ -262,6 +352,29 @@ describe("queryFailures", () => {
     await screen.findByText("teams");
     await waitFor(() => expect(document.querySelectorAll("[data-sonner-toast]")).toHaveLength(1));
     expect(screen.getByText("You do not have permission for this.")).toBeInTheDocument();
+  });
+
+  it("one text under two statuses is two reasons", async () => {
+    reads.teams = () => Promise.reject(Object.assign(new Error("An error occurred"), { status: 503 }));
+    reads.owner = () => Promise.reject(Object.assign(new Error("An error occurred"), { status: 403 }));
+    mount(
+      <>
+        <Read name="teams" />
+        <Read name="owner" inline />
+      </>
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("You do not have permission for this.");
+    expect(await screen.findByText("The service is unavailable right now.")).toBeInTheDocument();
+  });
+
+  it("a read that ends in a failure nobody toasts takes its older toast away", async () => {
+    const answers = [outage(), Object.assign(new Error("signed out"), { status: 401 })];
+    reads.teams = () => Promise.reject(answers.shift());
+    mount(<Read name="teams" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(document.querySelector("[data-sonner-toast]")).toBeNull());
+    await settle(400);
+    expect(document.querySelector("[data-sonner-toast]")).toBeNull();
   });
 
   it("a closed card forgets its reads: the next one's retry asks only its own", async () => {

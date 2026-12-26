@@ -68,8 +68,15 @@ function AlertDialogContent({
         )}
         {...props}
       >
-        {children}
-        <ToastsInReach />
+        {/* `asChild` takes a single child. */}
+        {props.asChild ? (
+          children
+        ) : (
+          <>
+            {children}
+            <ToastsInReach />
+          </>
+        )}
       </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   );

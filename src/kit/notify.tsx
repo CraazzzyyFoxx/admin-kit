@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { toast, type ExternalToast } from "sonner";
 
 import { FailureTitle } from "../lib/FailureToast.js";
-import { reportFailure, type Failure } from "../lib/failures.js";
+import { reportFailure, type FailureOptions } from "../lib/failures.js";
 import { showCard, showLine, type CardType, type LineType } from "../lib/toasts.js";
 
 /** `duration` only for a line that asks something: "Undo", an offer. */
@@ -41,6 +41,6 @@ export const notify = {
   error: card("error"),
   warning: card("warning"),
   /** Any thrown value: what failed (`title`), why (`describeError`), and what to do. */
-  apiError: (error: unknown, options?: Pick<Failure, "title" | "description">) => reportFailure({ ...options, error }),
+  apiError: (error: unknown, options?: FailureOptions) => reportFailure({ ...options, error }),
   dismiss: toast.dismiss
 };

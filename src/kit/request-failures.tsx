@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import type { MutationCache, QueryCache } from "@tanstack/react-query";
 
-import { reportFailure, sayOnPage, settleFailure, textOf } from "../lib/failures.js";
+import { reasonOf, reportFailure, sayOnPage, settleFailure, withdrawRetries } from "../lib/failures.js";
+import { notify } from "./notify.js";
 
 /**
  * The `meta` of a mutation the kit reports; an app registers it as `mutationMeta` in react-query's `Register`. A type
@@ -11,17 +12,26 @@ import { reportFailure, sayOnPage, settleFailure, textOf } from "../lib/failures
  */
 export type MutationFailureMeta = {
   /**
-   * What did not work, as the failure's heading. A function when it depends on what was sent. Without it the reason is
-   * the heading, and a later success does not take the toast away.
+   * What did not work, as the failure's heading. A function when it depends on what was sent. An action is known by
+   * it: another reason of the same action takes the card's place, and a success takes the card away.
    */
   errorTitle?: string | ((variables: never) => string);
-  /** The screen says the failure itself: a form's field or bar, a dialog. No toast. */
+  /**
+   * Which row it was done to, for a control that every row of a list has: rows that failed alike share a card, and only
+   * a success on the same row takes its failure away.
+   */
+  errorRow?: (variables: never) => string | number;
+  /**
+   * The screen says the failure itself: a form's field or bar, a dialog. No toast. An `errorTitle` beside it is the
+   * title of a toast the mutation's own `onError` shows, for a success to take away.
+   */
   suppressErrorToast?: boolean;
   /**
-   * The same request may be sent again at any time without harm: it sets a value on one row, or removes the row, by the
-   * row's own id. Not a whole list or document (it would undo what others changed since), not "the current" image or
-   * connection (another one by now), not a step, a sync or a message. A dialog or an editor has a button of its own and
-   * needs none of this. Without it a failure that got no answer offers to refresh the data and check first.
+   * The same request may be sent again without harm: it sets a value on one row, or removes the row, by the row's own
+   * id. Not a whole list or document (it would undo what others changed since), not "the current" image or connection
+   * (another one by now), not a step, a sync or a message. A dialog or an editor has a button of its own and needs none
+   * of this. The toast then offers "Retry" until the reader leaves the page or something else goes through. Without it
+   * a failure that got no answer offers to refresh the data and check first.
    */
   retrySafe?: boolean;
 };
@@ -30,16 +40,15 @@ type MutationCacheConfig = NonNullable<ConstructorParameters<typeof MutationCach
 type QueryCacheConfig = NonNullable<ConstructorParameters<typeof QueryCache>[0]>;
 type ReadFailure = Parameters<NonNullable<QueryCacheConfig["onError"]>>;
 
-/**
- * What was done, and to what: the title, and the ids among the variables. The rest of the variables is what the reader
- * changes between a refused attempt and the one that goes through, so it does not tell two actions apart.
- */
 const actionOf = (meta: MutationFailureMeta | undefined, variables: unknown) => ({
   title: typeof meta?.errorTitle === "function" ? meta.errorTitle(variables as never) : meta?.errorTitle,
-  target: JSON.stringify(variables ?? null, (key, value: unknown) =>
-    /^(\d*|ids?|\w*(Id|_id)s?)$/.test(key) ? value : undefined
-  )
+  row: meta?.errorRow?.(variables as never)
 });
+
+/** The page each mutation was sent from. */
+const sentFrom = new WeakMap<object, string>();
+/** Mutations a card is sending again. */
+const repeated = new WeakSet<object>();
 
 /**
  * `new MutationCache(mutationFailures)`: every failed mutation is one toast under its
@@ -47,18 +56,32 @@ const actionOf = (meta: MutationFailureMeta | undefined, variables: unknown) => 
  * `onError` is for rolling back, never for a second toast.
  */
 export const mutationFailures: MutationCacheConfig = {
+  onMutate: (_variables, mutation) => {
+    sentFrom.set(mutation, window.location.pathname);
+  },
   onError: (error, variables, _result, mutation, { client }) => {
+    repeated.delete(mutation);
     const meta = mutation.options.meta as MutationFailureMeta | undefined;
     if (meta?.suppressErrorToast) return;
-    reportFailure({
+    // The heading does not say which row it was: on another page a repeat would touch what is not on screen.
+    const repeatable = meta?.retrySafe && sentFrom.get(mutation) === window.location.pathname;
+    notify.apiError(error, {
       ...actionOf(meta, variables),
-      error,
-      retry: meta?.retrySafe ? () => mutation.execute(variables) : undefined,
+      retry: repeatable
+        ? () => {
+            repeated.add(mutation);
+            return mutation.execute(variables);
+          }
+        : undefined,
       refresh: () => client.invalidateQueries()
     });
   },
-  onSuccess: (_data, variables, _result, mutation) =>
-    settleFailure(actionOf(mutation.options.meta as MutationFailureMeta | undefined, variables))
+  onSuccess: (_data, variables, _result, mutation) => {
+    const action = actionOf(mutation.options.meta as MutationFailureMeta | undefined, variables);
+    if (action.title !== undefined) settleFailure(action);
+    // Two repeats side by side leave each other alone.
+    if (!repeated.delete(mutation)) withdrawRetries();
+  }
 };
 
 /**
@@ -67,11 +90,11 @@ export const mutationFailures: MutationCacheConfig = {
  */
 export function useErrorShown(error: unknown): unknown {
   const errors = (Array.isArray(error) ? error : [error]).filter((one) => one != null);
-  const texts = JSON.stringify(errors.map(textOf));
+  const reasons = JSON.stringify(errors.map(reasonOf));
   useEffect(() => {
-    const stops = (JSON.parse(texts) as string[]).map(sayOnPage);
+    const stops = (JSON.parse(reasons) as string[]).map(sayOnPage);
     return () => stops.forEach((stop) => stop());
-  }, [texts]);
+  }, [reasons]);
   return errors[0];
 }
 
@@ -87,12 +110,16 @@ const SHOWN_AFTER_MS = 300;
 export function queryFailures(skip?: (...failure: ReadFailure) => boolean): QueryCacheConfig {
   return {
     onError: (error, query) => {
-      if (query.state.data !== undefined || query.meta?.suppressErrorToast || skip?.(error, query)) return;
-      const failure = { read: true, target: query.queryHash } as const;
+      const failure = { read: true, row: query.queryHash } as const;
+      if (query.state.data !== undefined || query.meta?.suppressErrorToast || skip?.(error, query)) {
+        // Not for a toast, and what this read failed with before is over.
+        settleFailure(failure);
+        return;
+      }
       const failed = () => query.isActive() && query.state.status === "error";
       setTimeout(() => {
         // Read again by now, or the reader has left the screen.
-        if (!failed()) return;
+        if (!failed() || query.state.error !== error) return;
         reportFailure({
           ...failure,
           error,
@@ -100,6 +127,6 @@ export function queryFailures(skip?: (...failure: ReadFailure) => boolean): Quer
         });
       }, SHOWN_AFTER_MS);
     },
-    onSuccess: (_data, query) => settleFailure({ read: true, target: query.queryHash })
+    onSuccess: (_data, query) => settleFailure({ read: true, row: query.queryHash })
   };
 }

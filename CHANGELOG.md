@@ -7,11 +7,11 @@
   four colours, and "Saved" looked like "Not deleted". An app drops its own Sonner `Toaster` and mounts
   this one inside `AdminKitProvider`.
 - `mutationFailures` and `queryFailures` (`kit/request-failures`), configs for react-query's caches: a failed
-  mutation is one toast under its `meta.errorTitle`, gone when the same action works on the same thing; a
-  failed first load is a toast only when no screen says the same, one card per reason. Why: a global handler
-  plus an `onError` said one failure twice, and a list its own error plus a toast. `meta.retrySafe` offers
-  "Retry" for a one-click change of one row, until the reader leaves the page; any other write without an
-  answer offers to refresh the data and check first.
+  mutation is one toast under its `meta.errorTitle`, gone when the same action works (on the same row, with
+  `meta.errorRow`); a failed first load is a toast only when no screen says the same, one card per reason.
+  Why: a global handler plus an `onError` said one failure twice, and a list its own error plus a toast.
+  `meta.retrySafe` offers "Retry" for a one-click change of one row, until the reader leaves the page or
+  something else goes through; any other write without an answer offers to refresh the data and check first.
 - `useErrorShown(error)` for a screen with an error state of its own; it and `LoadErrorNote` take an array when
   one note stands for several reads.
 - A toast can be pressed over an open modal, and pressing it leaves the modal open; Alt+T takes the keyboard

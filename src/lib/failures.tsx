@@ -1,71 +1,87 @@
 import { FailureBody, FailureTitle, LeavesWithPage, ReadFailureTitle } from "./FailureToast.js";
 import { drawCard, hideCard, type Card } from "./toasts.js";
 
-export interface Failure {
-  error: unknown;
+export interface FailureOptions {
   /** What did not work. Left out, the reason is the heading. */
   title?: string;
   /** More to say under the reason: the steps that come first. */
   description?: string;
-  /** A first load of the page: the kit words the heading, and the card leaves with the page. */
-  read?: true;
-  /** What it did not work on. Failures of one title and one reason share a card, which keeps them apart by this. */
-  target?: string;
-  /** Sends the same request again. What comes of it is reported or settled as the first attempt was. */
+  /** @internal Which row it did not work on, for a control that every row of a list has. */
+  row?: string | number;
+  /** @internal Sends the same request again. What comes of it is reported or settled by the cache that sent it. */
   retry?: () => Promise<unknown> | void;
-  /** Reads the screen's data again: offered where the failure means that what is on screen may be stale. */
+  /** @internal Reads the screen's data again: offered where the failure means that what is on screen may be stale. */
   refresh?: () => unknown;
 }
 
+export interface Failure extends FailureOptions {
+  error: unknown;
+  /** A first load of the page: the kit words the heading, and the card leaves with the page. */
+  read?: true;
+}
+
+/** An action is known by its title. */
+interface Action {
+  read?: true;
+  title?: string;
+  row?: string | number;
+}
+
+/** The failures of one action for one reason. */
 interface FailureCard extends Card {
-  /** The latest of its failures, the one the details are about. */
-  last: Failure;
-  /** How to repeat each of its failures, by target. */
-  retries: Map<string, Failure["retry"]>;
+  action: string;
+  /** By row, the latest last: the details are about that one. */
+  failures: Map<Failure["row"], Failure>;
   count: number;
   open: boolean;
   busy: boolean;
 }
 
 const cards = new Map<string, FailureCard>();
-/** What the page says by itself right now, by the error's text, and in how many places. */
+/** Reasons the page says by itself right now, and in how many places. */
 const onPage = new Map<string, number>();
 
-export const textOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const readKey = (text: string) => `read\n${text}`;
-const keyOf = ({ read, title = "", error }: Failure) =>
-  read ? readKey(textOf(error)) : `action ${title}\n${textOf(error)}`;
+/** A server may give one text to different refusals, so the status counts too. */
+export const reasonOf = (error: unknown) =>
+  `${(error as { status?: number } | null)?.status ?? ""} ${error instanceof Error ? error.message : String(error)}`;
+const actionOf = ({ read, title = "" }: Action) => (read ? "read" : `action ${title}`);
+const readKey = (reason: string) => `read\n${reason}`;
 
 /** One failure is one card; the same one again counts up. */
 export function reportFailure(failure: Failure) {
+  const { error, read, title, row } = failure;
   // Called off by the reader or by the screen: nothing failed.
-  if (failure.error instanceof Error && failure.error.name === "AbortError") return;
-  const { read, title, target } = failure;
-  const key = keyOf(failure);
-  // The same action on the same thing, refused for another reason now: its old card is out of date.
-  if (target !== undefined) settleFailure({ read, title, target }, key);
-  const card: FailureCard = cards.get(key) ?? { last: failure, retries: new Map(), count: 0, open: false, busy: false };
-  card.last = failure;
+  if (error instanceof Error && error.name === "AbortError") return;
+  const action = actionOf(failure);
+  const key = `${action}\n${reasonOf(error)}`;
+  // Refused for another reason now: the old card is out of date. An untitled action is not known by anything.
+  if (read || title !== undefined) {
+    for (const [other, card] of cards) if (other !== key && card.action === action) drop(other, card, row);
+  }
+  const card: FailureCard = cards.get(key) ?? { action, failures: new Map(), count: 0, open: false, busy: false };
   card.count += 1;
-  card.retries.set(target ?? "", failure.retry);
+  card.failures.delete(row);
+  card.failures.set(row, failure);
   draw(key, card);
 }
 
-/**
- * The action has worked since: off its card, and the last one takes the card along. An action without a title is not
- * known by anything, so its card stays until it is closed.
- */
-export function settleFailure(
-  { read, title, target }: Pick<Failure, "read" | "title"> & { target: string },
-  except?: string
-) {
-  if (!read && title === undefined) return;
+/** The action has worked since: off its card. Without a `row`, on whatever row it was. */
+export function settleFailure(done: Action) {
+  const action = actionOf(done);
   for (const [key, card] of cards) {
-    if (key === except || card.last.read !== read || card.last.title !== title) continue;
-    if (!card.retries.delete(target)) continue;
-    card.count = card.retries.size;
-    if (card.count > 0) draw(key, card);
-    else close(key, card);
+    if (card.action !== action) continue;
+    if (done.row === undefined) close(key, card);
+    else drop(key, card, done.row);
+  }
+}
+
+/** Something else has gone through, or the reader has left the page: a repeat could undo it, or touch what is not on screen. */
+export function withdrawRetries() {
+  for (const [key, card] of cards) {
+    const offered = [...card.failures.values()].filter((failure) => !failure.read && failure.retry);
+    if (offered.length === 0) continue;
+    for (const failure of offered) failure.retry = undefined;
+    draw(key, card);
   }
 }
 
@@ -74,26 +90,34 @@ export function settleFailure(
  * once: while one place says it, the reads that failed the same way are silent, and when it stops saying it (its
  * retry, usually) they are asked again along with it.
  */
-export function sayOnPage(text: string) {
-  const key = readKey(text);
-  onPage.set(text, (onPage.get(text) ?? 0) + 1);
+export function sayOnPage(reason: string) {
+  const key = readKey(reason);
+  onPage.set(reason, (onPage.get(reason) ?? 0) + 1);
   const toasted = cards.get(key);
   if (toasted) draw(key, toasted);
   return () => {
-    const places = onPage.get(text)! - 1;
+    const places = onPage.get(reason)! - 1;
     if (places > 0) {
-      onPage.set(text, places);
+      onPage.set(reason, places);
       return;
     }
-    onPage.delete(text);
+    onPage.delete(reason);
     // Once the page has settled: a reader who left it took its reads along.
     setTimeout(() => {
       const silent = cards.get(key);
-      if (!silent || onPage.has(text)) return;
+      if (!silent || onPage.has(reason)) return;
       close(key, silent);
-      for (const retry of silent.retries.values()) void Promise.resolve(retry?.()).catch(() => {});
+      for (const { retry } of silent.failures.values()) void Promise.resolve(retry?.()).catch(() => {});
     });
   };
+}
+
+/** Takes one failure off its card; the last one takes the card along. */
+function drop(key: string, card: FailureCard, row: Failure["row"]) {
+  if (!card.failures.delete(row)) return;
+  card.count = card.failures.size;
+  if (card.count > 0) draw(key, card);
+  else close(key, card);
 }
 
 function close(key: string, card: FailureCard) {
@@ -102,8 +126,9 @@ function close(key: string, card: FailureCard) {
 }
 
 function draw(key: string, card: FailureCard) {
-  const { error, title, description, read, refresh } = card.last;
-  if (read && onPage.has(textOf(error))) {
+  const failures = [...card.failures.values()];
+  const { error, title, description, read, refresh } = failures.at(-1)!;
+  if (read && onPage.has(reasonOf(error))) {
     cards.set(key, card);
     hideCard(card);
     return;
@@ -113,20 +138,15 @@ function draw(key: string, card: FailureCard) {
     // It may have been closed, or have worked, meanwhile.
     if (cards.get(key) === card) draw(key, Object.assign(card, next));
   };
-  const retries = [...card.retries.values()];
-  const repeat = retries.every(Boolean)
-    ? async () => {
-        change({ busy: true });
-        await Promise.allSettled(retries.map((retry) => retry?.()));
-        change({ busy: false });
-      }
-    : undefined;
-  const leave = () => {
-    if (read) return close(key, card);
-    // The heading does not say which one: pressed on another page, it would repeat what is not on it.
-    for (const target of card.retries.keys()) card.retries.set(target, undefined);
-    change({});
-  };
+  const retries = failures.flatMap(({ retry }) => retry ?? []);
+  const repeat =
+    retries.length > 0
+      ? async () => {
+          change({ busy: true });
+          await Promise.allSettled(retries.map((retry) => retry()));
+          change({ busy: false });
+        }
+      : undefined;
 
   drawCard(
     cards,
@@ -150,7 +170,7 @@ function draw(key: string, card: FailureCard) {
         onOpenChange={(open) => change({ open })}
         onDone={() => close(key, card)}
       />
-      {repeat ? <LeavesWithPage onLeave={leave} /> : null}
+      {repeat ? <LeavesWithPage onLeave={read ? () => close(key, card) : withdrawRetries} /> : null}
     </>
   );
 }
