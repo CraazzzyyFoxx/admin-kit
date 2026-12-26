@@ -43,14 +43,14 @@ describe("CopyButton", () => {
   it("an icon copy keeps its toast", async () => {
     renderWithProviders(<CopyButton value="secret" />);
     await click("Copy");
-    expect(toast.success).toHaveBeenCalledWith("Copied");
+    expect(toast.success).toHaveBeenCalledWith("Copied", expect.anything());
   });
 
   it("a refused copy says so and leaves the button as it was", async () => {
     writeText.mockRejectedValue(new Error("denied"));
     renderWithProviders(<CopyButton value="secret" label="Copy prompt" />);
     await click("Copy prompt");
-    expect(toast.error).toHaveBeenCalledWith("Could not copy");
+    expect(toast.error).toHaveBeenCalledWith("Could not copy", expect.anything());
     expect(screen.getByRole("button", { name: "Copy prompt" })).toBeInTheDocument();
   });
 

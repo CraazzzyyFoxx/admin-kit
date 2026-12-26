@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useMemo,
   useSyncExternalStore,
@@ -11,11 +12,41 @@ import {
 } from "react";
 import { useTranslations } from "use-intl";
 
-/** What the kit shows for a failed request: a toast's text, and the status and request id under a load error. */
+/** Why a request failed, as far as the reader is concerned: it picks the wording and the button. */
+export type FailureKind =
+  | "network"
+  | "unavailable"
+  | "timeout"
+  | "server"
+  | "unauthorized"
+  | "forbidden"
+  | "notFound"
+  | "conflict"
+  | "invalid"
+  | "tooLarge"
+  | "rateLimited"
+  | "unknown";
+
+/** What the app knows about a failed request. */
 export interface ErrorDescription {
-  message: string;
+  /** The reason in the reader's words. Left out, the kit words it by `kind`. */
+  message?: string;
   status?: number;
   requestId?: string;
+  /** Follows from `status` when left out; `network` is a request that got no answer at all. */
+  kind?: FailureKind;
+  /** The request was a write: one that got no answer may still have gone through, and the reader is told to check. */
+  write?: boolean;
+  /** The server's own text, when `message` does not carry it: a toast keeps it under "Details". */
+  detail?: string;
+}
+
+/** What the kit shows for a failed request. */
+export interface ResolvedError extends ErrorDescription {
+  message: string;
+  kind: FailureKind;
+  /** The wording is the kit's: the app had none for this failure. */
+  generic: boolean;
 }
 
 /** The query string as the kit reads it: `URLSearchParams`, or Next's read-only one. */
@@ -42,6 +73,8 @@ export interface AdminKitAdapter {
 export interface AdminKitConfig {
   /** Turns anything a request can throw into what the kit shows. Default: the `Error`'s message. */
   describeError?: (error: unknown) => ErrorDescription;
+  /** Opens the app's sign-in: a toast about an ended session offers it. */
+  onSignIn?: () => void;
   /** Default: `browserAdapter`. A Next app passes `nextAdapter` from `/next`. */
   adapter?: AdminKitAdapter;
 }
@@ -88,7 +121,9 @@ export const browserAdapter: AdminKitAdapter = {
   useTranslations
 };
 
-const AdminKitContext = createContext<Required<AdminKitConfig>>({
+const AdminKitContext = createContext<
+  Required<Pick<AdminKitConfig, "describeError" | "adapter">> & Pick<AdminKitConfig, "onSignIn">
+>({
   describeError: defaultDescribeError,
   adapter: browserAdapter
 });
@@ -96,12 +131,70 @@ const AdminKitContext = createContext<Required<AdminKitConfig>>({
 /** The app's hooks into the kit; without it the kit falls back to plain error messages and `browserAdapter`. */
 export function AdminKitProvider({
   describeError = defaultDescribeError,
+  onSignIn,
   adapter = browserAdapter,
   children
 }: Readonly<AdminKitConfig & { children: ReactNode }>) {
-  const value = useMemo(() => ({ describeError, adapter }), [describeError, adapter]);
+  const value = useMemo(
+    () => ({ describeError, onSignIn, adapter }),
+    [describeError, onSignIn, adapter]
+  );
   return <AdminKitContext.Provider value={value}>{children}</AdminKitContext.Provider>;
 }
 
-export const useDescribeError = () => useContext(AdminKitContext).describeError;
+const KIND_BY_STATUS: Record<number, FailureKind> = {
+  400: "invalid",
+  401: "unauthorized",
+  403: "forbidden",
+  404: "notFound",
+  408: "timeout",
+  409: "conflict",
+  410: "notFound",
+  412: "conflict",
+  413: "tooLarge",
+  422: "invalid",
+  429: "rateLimited",
+  502: "unavailable",
+  503: "unavailable",
+  504: "timeout"
+};
+
+/** The kinds that leave a write's outcome unknown: no answer came back. */
+export const NO_ANSWER: Partial<Record<FailureKind, true>> = {
+  network: true,
+  unavailable: true,
+  timeout: true
+};
+
+/**
+ * What to tell the reader about a failed request: the app's `describeError`, and the kit's own
+ * wording by kind where the app has none. `repeatable` is a request the reader may simply send
+ * again, so a write without an answer is not told to check first.
+ */
+export function useDescribeError() {
+  const { describeError, adapter } = useContext(AdminKitContext);
+  const t = adapter.useTranslations("adminKit.failure");
+  return useCallback(
+    (error: unknown, { repeatable = false }: { repeatable?: boolean } = {}): ResolvedError => {
+      const described = describeError(error);
+      const kind =
+        described.kind ??
+        (described.status === undefined
+          ? "unknown"
+          : (KIND_BY_STATUS[described.status] ?? (described.status >= 500 ? "server" : "unknown")));
+      const generic = !described.message;
+      const checkFirst = described.write && NO_ANSWER[kind] && !repeatable;
+      return {
+        ...described,
+        kind,
+        generic,
+        message:
+          described.message || (checkFirst ? `${t(kind)} ${t("checkFirst")}` : t(kind))
+      };
+    },
+    [describeError, t]
+  );
+}
+
+export const useSignIn = () => useContext(AdminKitContext).onSignIn;
 export const useAdapter = () => useContext(AdminKitContext).adapter;

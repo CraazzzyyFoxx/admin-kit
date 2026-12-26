@@ -17,9 +17,9 @@ import { Table, TableBody, TableCell, TableRow } from "../ui/table.js";
 import { Skeleton } from "../ui/skeleton.js";
 import { InfiniteScrollFooter } from "../ui/infinite-scroll.js";
 import { LoadErrorNote } from "../kit/EmptyNote.js";
+import { notify } from "../kit/notify.js";
 import { DataPagination, DEFAULT_PAGE_HOTKEYS } from "../ui/data-pagination.js";
-import { toast } from "sonner";
-import { useDescribeError, useAdapter } from "../provider.js";
+import { useAdapter } from "../provider.js";
 import { useIsMobile } from "../hooks/use-mobile.js";
 import { fetchAllPages } from "./fetchAllPages.js";
 import {
@@ -653,7 +653,6 @@ export function DataTable<TData>({
   // "Select all N": the whole page is selected and more rows match the current view. Every
   // matching row is fetched (pages of 500) into the selection, so `bulkActions` keeps receiving
   // plain rows and needs no all-matching mode of its own.
-  const describeError = useDescribeError();
   const [selectingAll, setSelectingAll] = useState(false);
   const canSelectAll =
     !isClientMode &&
@@ -671,7 +670,7 @@ export function DataTable<TData>({
       setRememberedSelection(new Map(all.map((row) => [getRowId(row), row])));
       setRowSelection(Object.fromEntries(all.map((row) => [getRowId(row), true])));
     } catch (error) {
-      toast.error(describeError(error).message);
+      notify.apiError(error, { retry: selectAllMatching });
     } finally {
       setSelectingAll(false);
     }
@@ -751,7 +750,7 @@ export function DataTable<TData>({
 
       {loadError !== null ? (
         <div data-load-error className="border-b border-admin px-4 py-3">
-          <LoadErrorNote error={loadError} onRetry={reread} showMessage />
+          <LoadErrorNote error={loadError} onRetry={reread} />
         </div>
       ) : null}
 

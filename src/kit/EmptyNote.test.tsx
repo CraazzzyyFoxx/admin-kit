@@ -5,11 +5,11 @@ import { renderWithProviders } from "../../test/render.js";
 import { LoadErrorNote } from "./EmptyNote.js";
 
 describe("LoadErrorNote", () => {
-  it("offers no retry without onRetry and keeps the message unless asked", () => {
+  it("says why, and offers no retry without onRetry", () => {
     renderWithProviders(<LoadErrorNote error={new Error("boom")} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent("Unable to load this section");
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.queryByText("boom")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("boom");
   });
 });

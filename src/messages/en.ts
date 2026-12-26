@@ -142,6 +142,32 @@ export const en = {
     "errors": {
       "status": "HTTP {status}",
       "requestId": "Request ID"
+    },
+    "failure": {
+      "network": "No connection to the server. Check your internet.",
+      "unavailable": "The service is unavailable right now.",
+      "timeout": "The answer did not arrive in time.",
+      "server": "The server failed. If it happens again, send the details to the developers.",
+      "unauthorized": "Your session has ended. Sign in again to continue.",
+      "forbidden": "You do not have permission for this.",
+      "notFound": "This no longer exists. Refresh the data and check.",
+      "conflict": "The data has changed. Refresh it and check.",
+      "invalid": "The server did not accept these values. Check them and try again.",
+      "tooLarge": "This is too large to send.",
+      "rateLimited": "Too many requests. Wait a little and try again.",
+      "unknown": "The request failed.",
+      "checkFirst": "The change may have gone through. Refresh the data and check before trying again.",
+      "readTitle": "Part of this page did not load",
+      "refresh": "Refresh data",
+      "signIn": "Sign in",
+      "details": "Details",
+      "copyDetails": "Copy details",
+      "code": "Status",
+      "serverText": "Server said",
+      "times": "×{count}"
+    },
+    "toast": {
+      "region": "Notifications"
     }
   }
 };

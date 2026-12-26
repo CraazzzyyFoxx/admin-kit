@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "../lib/intl.js";
 import { AlertTriangle } from "lucide-react";
 
+import { barHeightRef } from "../lib/bar-height.js";
 import { useAdapter } from "../provider.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
 import { useUnsavedGuard } from "./useUnsavedGuard.js";
@@ -25,7 +26,7 @@ export interface SaveBarProps {
   summary: ReactNode;
   /**
    * Why saving is refused or just failed. Takes the summary's place, in the
-   * bar itself: a toast for it landed on top of this bar's Discard button.
+   * bar itself, beside the buttons that answer it: such a save gets no toast.
    */
   error?: string | null;
   onDiscard: () => void;
@@ -95,6 +96,7 @@ export function SaveBar({
   return (
     <>
       <Card
+        ref={barHeightRef}
         role="region"
         aria-label={t("unsavedChanges")}
         className="sticky bottom-4 z-10 mt-4 flex flex-row flex-wrap items-center gap-3 bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80"

@@ -4,8 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { type VariantProps } from "class-variance-authority";
 import { useTranslations } from "../lib/intl.js";
-import { toast } from "sonner";
 
+import { showCard, showLine } from "../lib/toasts.js";
 import { Button, type buttonVariants } from "../ui/button.js";
 import { cn } from "../lib/utils.js";
 
@@ -42,11 +42,11 @@ export function CopyButton({
     try {
       await navigator.clipboard.writeText(value);
     } catch {
-      toast.error(t("copyFailed"));
+      showCard("error", "copy", () => ({ title: t("copyFailed") }));
       return;
     }
     setDone(true);
-    if (!label) toast.success(t("copied"));
+    if (!label) showLine("success", t("copied"));
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setDone(false), COPIED_MS);
   };

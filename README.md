@@ -71,6 +71,9 @@ declared, so `hsl(var(--card))` declared on `:root` reads `:root`'s `--card`.
 | `--admin-edge` | the 1px light along the top edge of a raised surface (outline button, floating panel, modal) | none |
 | `--admin-sheen` | the same light on a filled button | white at 18% |
 | `--admin-link` | a `link` button's text (`text-admin-link`); set it where `--color-primary` is too dim on the surface | `--color-primary` |
+| `--admin-toast`, `--admin-toast-border` | a toast's fill and a line's rim (a card's rim takes its tone); one step lighter than `--admin-panel`, which it lies over | `--color-popover`, `--color-border` |
+| `--admin-toast-lift` | the height of the app's own chrome at the foot of the window (a phone's tab bar): toasts stand above it | `0px` |
+| `--admin-toast-start` | the width of the app's sidebar: toasts centre on the area beside it | `0px` |
 
 The framed table's shadow is `shadow-surface`, shared with `Card`: `--shadow-surface: none` in the
 app's `@theme` flattens both. The same roles exist as utilities (`bg-admin-surface`,
@@ -85,6 +88,34 @@ import { en, ru } from "@craazzzyyfoxx/admin-kit/messages";
 const messages = { ...appMessages[locale], ...{ en, ru }[locale] };
 ```
 
+**Toasts.** Mount the one `Toaster` inside `AdminKitProvider` (and inside `QueryClientProvider`), and give
+react-query the two configs that report a failed request once:
+
+```tsx
+import { mutationFailures, queryFailures, type MutationFailureMeta } from "@craazzzyyfoxx/admin-kit/kit/request-failures";
+import { Toaster } from "@craazzzyyfoxx/admin-kit/ui/toaster";
+
+new QueryClient({
+  mutationCache: new MutationCache(mutationFailures),
+  queryCache: new QueryCache(queryFailures((error, query) => false /* true: say nothing */))
+});
+
+declare module "@tanstack/react-query" {
+  interface Register { mutationMeta: MutationFailureMeta }
+}
+```
+
+`notify.success("Saved")` from anywhere; nothing at all for a failed mutation, only its `meta`:
+
+| `meta` | The failure |
+| --- | --- |
+| `{ errorTitle: t("reorderError") }` | a card under this heading; the same action working later takes it away. A function when the heading depends on what was sent |
+| `{ errorTitle, retrySafe: true }` | the card offers "Retry". Only when every request the mutation sends sets values or deletes: a second "create" would make a second one |
+| `{ suppressErrorToast: true }` | the form, the dialog or the `SaveBar` says it |
+
+A read that failed gets no toast when its `error` reaches a `LoadErrorNote` or a `DataTable`; a screen with a
+state of its own calls `useErrorShown(error)`. Outside react-query: `notify.apiError(error, { title, retry, refresh })`.
+
 **Provider.** Optional: without it a failed request shows the `Error`'s message, and the kit runs
 on `browserAdapter`: the History API (a change is announced as `popstate`), a plain `<a>` and
 use-intl's `useTranslations`. A Next app passes Next's router and next-intl:
@@ -93,10 +124,14 @@ use-intl's `useTranslations`. A Next app passes Next's router and next-intl:
 import { AdminKitProvider } from "@craazzzyyfoxx/admin-kit/provider";
 import { nextAdapter } from "@craazzzyyfoxx/admin-kit/next";
 
-<AdminKitProvider adapter={nextAdapter} describeError={(error) => ({ message, status, requestId })}>
+<AdminKitProvider adapter={nextAdapter} describeError={describeError} onSignIn={openSignIn}>
   {children}
 </AdminKitProvider>
 ```
+
+`describeError(error)` says what the app knows: `message` only when it is written for the reader (left out, the
+kit words the failure by `status` or `kind`), `detail` for the server's own text, `requestId`, and `write` for a
+request that may have changed something. `useDescribeError()` gives a component the resolved result.
 
 Another router supplies its own `AdminKitAdapter` (`usePathname`, `useSearchParams`, `useRouter`,
 `Link`, `useTranslations`): a module constant, because the kit calls its hooks as hooks.
@@ -119,9 +154,9 @@ vi.mock("@craazzzyyfoxx/admin-kit/provider", async (importOriginal) => {
 | Path | Holds |
 | --- | --- |
 | `@craazzzyyfoxx/admin-kit/data-table` | `DataTable`, `columnMeta`, `createKebabColumn`, filters, types (and `/data-table/<file>` for the rest) |
-| `@craazzzyyfoxx/admin-kit/kit/<name>` | `ConfirmDialog`, `EntityFormDialog`, `EmptyNote` (`LoadErrorNote`, optional `onRetry`, `showMessage`), `ErrorDetails`, `Clipboard` (`CopyButton` takes a `label`: a text button that says «Copied» on itself for 1.5 s instead of a toast; a refused copy toasts `copyFailed`), `FilterBar` (an inline `single` filter takes `inline.showLabel`: the trigger reads «Стенд: dev»; with it one active inline filter is enough to show «Clear all»; without it the filter is page context. A `single` or `multi` filter with `pinned` is its own dashed chip «+ Человек» that opens its searchable list at once, instead of an entry behind «+ Filter»; an option's `keywords` are searched too, not shown), `useFilters` (`useFilters(defs, { shallow })` writes the URL with the History API, for client-component list pages in Next; don't mix shallow and router writers on one page), `ServerSearchCombobox`, `useSearchComboboxQuery`, `useUnsavedGuard`, `SaveBar` (`guardNavigation`, `onDirtyChange`), `Countdown` (`to`, `warnBelowMs`) with `useNow(intervalMs)`, `dates` (`formatTimeRu`, `formatDayRu`, `formatDateTimeRu`: Russian day and time by the browser's calendar day; no React) |
-| `@craazzzyyfoxx/admin-kit/ui/<name>` | The primitives the kit is built from, on shadcn's API (`button`, `select`, `dialog`, `popover`, `tooltip`, `table`, …) plus `data-pagination` and `infinite-scroll`. An app imports these instead of keeping its own copies, and themes them through `--admin-*`. `status-badge` is a status as tone, icon and text (`StatusBadge`, `tone`, `icon`); `button` also has the `accent`, `positive`, `warning`, `dashed` and `ghost-destructive` variants and the `inline`, `label` and `icon-toolbar` sizes, and a `loading` prop (disabled, `aria-busy`, a spinner before the label; ignored with `asChild`; `AlertDialogAction` takes it too); a disabled button keeps its pointer events, so a tooltip can say why; `card` is a bare surface (its header, content and footer pad themselves; the title uses the app's `text-heading`), and it and its title take `asChild`; `table` a `wrapperClassName`; `popover` `animate` and `PopoverClose`; `select`/`combobox` a `variant` (`surface`); `input` a `size` and `controlSurfaceClass`; `dialog` a `panel` variant plus `MODAL_SURFACE_CLASS`, `PANEL_CONTENT_CLASS` and `ModalCloseButton` for a sheet; `skeleton` a `text` variant; `spinner` a `label` that announces it (decorative without one); `tooltip` `TOOLTIP_DELAY`; `collapsible` (`Collapsible`, `CollapsibleTrigger`, `CollapsibleContent`) opens its content with a 150 ms height animation, none under `prefers-reduced-motion`. |
-| `@craazzzyyfoxx/admin-kit/provider` | `AdminKitProvider`, `useDescribeError`, `useAdapter`, `browserAdapter`, `AdminKitAdapter` |
+| `@craazzzyyfoxx/admin-kit/kit/<name>` | `ConfirmDialog`, `EntityFormDialog`, `EmptyNote` (`LoadErrorNote`, optional `onRetry`), `ErrorDetails`, `notify` (toasts), `request-failures` (react-query's failures as toasts, `useErrorShown`), `Clipboard` (`CopyButton` takes a `label`: a text button that says «Copied» on itself for 1.5 s instead of a toast; a refused copy toasts `copyFailed`), `FilterBar` (an inline `single` filter takes `inline.showLabel`: the trigger reads «Стенд: dev»; with it one active inline filter is enough to show «Clear all»; without it the filter is page context. A `single` or `multi` filter with `pinned` is its own dashed chip «+ Человек» that opens its searchable list at once, instead of an entry behind «+ Filter»; an option's `keywords` are searched too, not shown), `useFilters` (`useFilters(defs, { shallow })` writes the URL with the History API, for client-component list pages in Next; don't mix shallow and router writers on one page), `ServerSearchCombobox`, `useSearchComboboxQuery`, `useUnsavedGuard`, `SaveBar` (`guardNavigation`, `onDirtyChange`), `Countdown` (`to`, `warnBelowMs`) with `useNow(intervalMs)`, `dates` (`formatTimeRu`, `formatDayRu`, `formatDateTimeRu`: Russian day and time by the browser's calendar day; no React) |
+| `@craazzzyyfoxx/admin-kit/ui/<name>` | The primitives the kit is built from, on shadcn's API (`button`, `select`, `dialog`, `popover`, `tooltip`, `table`, …) plus `data-pagination`, `infinite-scroll` and `toaster`. An app imports these instead of keeping its own copies, and themes them through `--admin-*`. `status-badge` is a status as tone, icon and text (`StatusBadge`, `tone`, `icon`); `button` also has the `accent`, `positive`, `warning`, `dashed` and `ghost-destructive` variants and the `inline`, `label` and `icon-toolbar` sizes, and a `loading` prop (disabled, `aria-busy`, a spinner before the label; ignored with `asChild`; `AlertDialogAction` takes it too); a disabled button keeps its pointer events, so a tooltip can say why; `card` is a bare surface (its header, content and footer pad themselves; the title uses the app's `text-heading`), and it and its title take `asChild`; `table` a `wrapperClassName`; `popover` `animate` and `PopoverClose`; `select`/`combobox` a `variant` (`surface`); `input` a `size` and `controlSurfaceClass`; `dialog` a `panel` variant plus `MODAL_SURFACE_CLASS`, `PANEL_CONTENT_CLASS` and `ModalCloseButton` for a sheet; `skeleton` a `text` variant; `spinner` a `label` that announces it (decorative without one); `tooltip` `TOOLTIP_DELAY`; `collapsible` (`Collapsible`, `CollapsibleTrigger`, `CollapsibleContent`) opens its content with a 150 ms height animation, none under `prefers-reduced-motion`. |
+| `@craazzzyyfoxx/admin-kit/provider` | `AdminKitProvider`, `useDescribeError`, `useAdapter`, `browserAdapter`, `AdminKitAdapter`, `ErrorDescription`, `FailureKind` |
 | `@craazzzyyfoxx/admin-kit/next` | `nextAdapter` |
 | `@craazzzyyfoxx/admin-kit/messages` | `en`, `ru` |
 | `@craazzzyyfoxx/admin-kit/styles.css` | See Setup |

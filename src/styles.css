@@ -102,6 +102,13 @@
 @utility bg-admin-panel {
   background-color: var(--admin-panel, --theme(--color-popover));
 }
+/* A toast lies over every other surface, floating panels included: an app gives it one step more light. */
+@utility bg-admin-toast {
+  background-color: var(--admin-toast, --theme(--color-popover));
+}
+@utility border-admin-toast {
+  border-color: var(--admin-toast-border, --theme(--color-border));
+}
 /* The hairline between a menu's or list's groups. */
 @utility bg-admin-separator {
   background-color: var(--admin-separator, --theme(--color-border));

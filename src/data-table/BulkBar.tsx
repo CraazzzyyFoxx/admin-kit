@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "../lib/intl.js";
 import { X } from "lucide-react";
 
+import { barHeightRef } from "../lib/bar-height.js";
 import { Button } from "../ui/button.js";
 import { Card } from "../ui/card.js";
 
@@ -36,6 +37,7 @@ export function BulkBar({
 
   return (
     <Card
+      ref={barHeightRef}
       role="region"
       aria-label={t("bulkActions")}
       className="fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-row flex-wrap items-center gap-3 bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80"
