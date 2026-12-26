@@ -7,12 +7,17 @@
   four colours, and "Saved" looked like "Not deleted". An app drops its own Sonner `Toaster` and mounts
   this one inside `AdminKitProvider`.
 - `mutationFailures` and `queryFailures` (`kit/request-failures`), configs for react-query's caches: a failed
-  mutation is one toast under its `meta.errorTitle`, gone when the same action works; a failed first load is
-  a toast only when no screen says it, one card for the whole page. Why: a global handler plus an `onError`
-  said one failure twice, and a list its own error plus a toast. `meta.retrySafe` offers "Retry" where a
-  repeat is harmless; any other write without an answer offers to refresh the data and check first.
-- A toast can be pressed over an open modal, and pressing it leaves the modal open. Why: the modal took the
-  click on the toast's close button and closed itself.
+  mutation is one toast under its `meta.errorTitle`, gone when the same action works on the same thing; a
+  failed first load is a toast only when no screen says the same, one card per reason. Why: a global handler
+  plus an `onError` said one failure twice, and a list its own error plus a toast. `meta.retrySafe` offers
+  "Retry" for a one-click change of one row, until the reader leaves the page; any other write without an
+  answer offers to refresh the data and check first.
+- `useErrorShown(error)` for a screen with an error state of its own; it and `LoadErrorNote` take an array when
+  one note stands for several reads.
+- A toast can be pressed over an open modal, and pressing it leaves the modal open; Alt+T takes the keyboard
+  to it and Escape back. Why: the modal took the click on the toast's close button and closed itself. A sheet
+  of the app's own puts `ToastsInReach` (`ui/dialog`) into its content.
+- `ConfirmDialog` ignores Escape while `pending`. Why: a refusal that came after it was said nowhere.
 - `SaveBar` and the table's bulk bar publish their height as `--admin-bar-h`; toasts stand above them. Why:
   a toast landed on Discard and Save.
 - **Breaking.** `describeError` may leave `message` out, and `useDescribeError()` returns a resolved failure:
@@ -20,7 +25,8 @@
   en and ru when the app has no words of its own. `ErrorDescription` gains `kind`, `write` and `detail`
   (the server's text, kept under "Details"). An app whose API messages are not written for the reader stops
   passing them as `message` and passes them as `detail`. A field, a save bar or a dialog has no "Details", so
-  the resolved `message` of a refused write ends with that text; `reason` is `message` without it.
+  the resolved `message` of a refused write ends with that text; `reason` is `message` without it. The hook
+  now needs the kit's messages (an `IntlProvider`) even with a `describeError` of the app's own.
 - **Breaking.** `LoadErrorNote` says the reason whenever it has an `error`; `showMessage` is gone. The generic
   sentence stays for a note without one. Why: "check your connection" was the text of a missing permission.
 - `AdminKitProvider` takes `onSignIn`: the toast about an ended session offers it.

@@ -3,20 +3,9 @@
 import { useEffect, useRef } from "react";
 
 import { NO_ANSWER, useAdapter, useDescribeError, useSignIn } from "../provider.js";
-import { useTranslations } from "../lib/intl.js";
+import { CopyButton } from "../kit/Clipboard.js";
 import { Button } from "../ui/button.js";
-import { CopyButton } from "./Clipboard.js";
-
-export interface FailureActions {
-  /**
-   * Sends the same request again. Give it only where a repeat is harmless: a read, or a write that
-   * sets values rather than adding or triggering something. The failure of a write that got no answer
-   * may hide a success, and a second "create" would make a second one.
-   */
-  retry?: () => unknown;
-  /** Reads the screen's data again: offered where the failure means that what is on screen may be stale. */
-  refresh?: () => unknown;
-}
+import { useTranslations } from "./intl.js";
 
 /** The card's heading: what did not work, or, without a title, the reason itself. */
 export function FailureTitle({
@@ -58,22 +47,20 @@ export function FailureBody({
   open,
   busy,
   onOpenChange,
-  onRetry,
   onDone
-}: Readonly<
-  FailureActions & {
-    error: unknown;
-    /** The heading says what failed, so the reason goes here. */
-    titled: boolean;
-    more?: string;
-    open: boolean;
-    busy: boolean;
-    onOpenChange: (open: boolean) => void;
-    onRetry: () => void;
-    /** The reader took the way out this card offered. */
-    onDone: () => void;
-  }
->) {
+}: Readonly<{
+  error: unknown;
+  /** The heading says what failed, so the reason goes here. */
+  titled: boolean;
+  more?: string;
+  retry?: () => void;
+  refresh?: () => unknown;
+  open: boolean;
+  busy: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The reader took the way out this card offered. */
+  onDone: () => void;
+}>) {
   const t = useTranslations("adminKit.failure");
   const tCommon = useTranslations("adminKit.common");
   const tErrors = useTranslations("adminKit.errors");
@@ -102,7 +89,7 @@ export function FailureBody({
       {canRetry || canRefresh || canSignIn || facts.length > 0 ? (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {canRetry ? (
-            <Button type="button" variant="outline" size="sm" loading={busy} onClick={onRetry}>
+            <Button type="button" variant="outline" size="sm" loading={busy} onClick={retry}>
               {tCommon("retry")}
             </Button>
           ) : null}
@@ -137,6 +124,7 @@ export function FailureBody({
               type="button"
               variant="ghost"
               size="sm"
+              className="first:-ms-3"
               aria-expanded={open}
               onClick={() => onOpenChange(!open)}
             >
@@ -168,12 +156,14 @@ export function FailureBody({
   );
 }
 
-/** Takes the card away once the reader leaves the page it is about. */
+/** Tells the card that the reader has left the page it is about. */
 export function LeavesWithPage({ onLeave }: Readonly<{ onLeave: () => void }>) {
   const pathname = useAdapter().usePathname();
   const shownOn = useRef(pathname);
   useEffect(() => {
-    if (pathname !== shownOn.current) onLeave();
+    if (pathname === shownOn.current) return;
+    shownOn.current = pathname;
+    onLeave();
   }, [pathname, onLeave]);
   return null;
 }

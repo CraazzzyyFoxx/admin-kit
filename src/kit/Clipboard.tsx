@@ -42,7 +42,7 @@ export function CopyButton({
     try {
       await navigator.clipboard.writeText(value);
     } catch {
-      showCard("error", "copy", () => ({ title: t("copyFailed") }));
+      showCard("error", "copy", () => t("copyFailed"));
       return;
     }
     setDone(true);

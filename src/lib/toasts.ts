@@ -25,63 +25,52 @@ export function showLine(type: LineType, message: string, options?: ExternalToas
   return currentLine;
 }
 
-interface Card {
-  id: ToastId;
-  count: number;
-}
-
-/** The cards on screen, by what they say: the same problem again counts up instead of stacking. */
-const cards = new Map<string, Card>();
-
-export interface CardContent extends Omit<ExternalToast, "id" | "duration" | "closeButton"> {
-  title: ReactNode;
+export interface Card {
+  /** Sonner's own id, never the card's key: Sonner drops an update that reaches a toast during its 200ms exit. */
+  id?: ToastId;
 }
 
 /**
- * A problem: a card that stays until it is closed or `dismissCard` takes it. `content` gets how many
- * times the same problem was reported while its card is up.
- *
- * The toast's id is Sonner's own, never the key: Sonner drops an update that reaches a toast during
- * its 200ms exit, and with it the second failure.
+ * A problem: a card that stays until it is closed. `cards` holds the ones that are up, by what they say; drawing the
+ * same `card` again changes it in place.
  */
-export function showCard(type: CardType, key: string, content: (count: number) => CardContent): ToastId {
-  const shown = cards.get(key);
-  const count = (shown?.count ?? 0) + 1;
-  const id = drawCard(type, key, content(count), shown?.id);
-  cards.set(key, { id, count });
-  return id;
-}
-
-/** Redraws the card under `key` with new content, if it is still up. Sonner measures it again. */
-export function redrawCard(type: CardType, key: string, content: (count: number) => CardContent) {
-  const shown = cards.get(key);
-  if (shown) drawCard(type, key, content(shown.count), shown.id);
-}
-
-function drawCard(type: CardType, key: string, { title, onDismiss, ...rest }: CardContent, id?: ToastId) {
-  return toast[type](title, {
-    ...rest,
-    id,
+export function drawCard<C extends Card>(
+  cards: Map<string, C>,
+  key: string,
+  card: C,
+  type: CardType,
+  title: ReactNode,
+  description?: ReactNode
+): ToastId {
+  cards.set(key, card);
+  card.id = toast[type](title, {
+    id: card.id,
+    description,
     duration: Infinity,
     closeButton: true,
-    onDismiss: (dismissed) => {
-      if (cards.get(key)?.id === dismissed.id) cards.delete(key);
-      onDismiss?.(dismissed);
+    onDismiss: ({ id }) => {
+      if (cards.get(key)?.id === id) cards.delete(key);
     }
   });
+  return card.id;
 }
 
-/** How many times the problem under `key` was reported; 0 when its card is not up. */
-export const cardCount = (key: string) => cards.get(key)?.count ?? 0;
+const said = new Map<string, Card & { count: number }>();
 
-export function dismissCard(key: string) {
-  const shown = cards.get(key);
-  if (!shown) return;
-  cards.delete(key);
-  toast.dismiss(shown.id);
+/** A card of a fixed text: the same `key` again counts up. `title` gets how many times it was said. */
+export function showCard(
+  type: CardType,
+  key: string,
+  title: (count: number) => ReactNode,
+  description?: ReactNode
+): ToastId {
+  const card = said.get(key) ?? { count: 0 };
+  card.count += 1;
+  return drawCard(said, key, card, type, title(card.count), description);
 }
 
-/** Every card whose key starts with `prefix`: all the failures of one action. */
-export function dismissCards(prefix: string) {
-  for (const key of [...cards.keys()]) if (key.startsWith(prefix)) dismissCard(key);
+/** Takes a card off the screen and leaves it in its map. Sonner's `dismiss()` without an id takes away every toast. */
+export function hideCard(card: Card) {
+  if (card.id !== undefined) toast.dismiss(card.id);
+  card.id = undefined;
 }

@@ -670,7 +670,7 @@ export function DataTable<TData>({
       setRememberedSelection(new Map(all.map((row) => [getRowId(row), row])));
       setRowSelection(Object.fromEntries(all.map((row) => [getRowId(row), true])));
     } catch (error) {
-      notify.apiError(error, { retry: selectAllMatching });
+      notify.apiError(error, { title: t("selectAllFailed") });
     } finally {
       setSelectingAll(false);
     }

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { reportFailure } from "../lib/failures.js";
 import { AdminKitProvider, useDescribeError, type ErrorDescription } from "../provider.js";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog.js";
 import { Toaster } from "../ui/toaster.js";
@@ -69,7 +70,7 @@ describe("notify", () => {
     mount(signIn);
     const refresh = vi.fn();
     const report = (title: string, described: ErrorDescription, retry?: () => void) =>
-      act(() => void notify.apiError(new HttpError(title, described), { title, refresh, retry }));
+      act(() => reportFailure({ error: new HttpError(title, described), title, refresh, retry }));
 
     report("A write without an answer", { status: 503, write: true, detail: "service unavailable" });
     const unanswered = await card("A write without an answer");
@@ -134,34 +135,8 @@ describe("notify", () => {
     expect(screen.getByRole("button", { name: "Copy details" })).toBeInTheDocument();
   });
 
-  it("a retry that works takes the card away; one that fails says why, unreported failures too", async () => {
-    mount();
-    const outage = new HttpError("outage", { status: 503 });
-    const retry = vi
-      .fn()
-      .mockRejectedValueOnce(outage)
-      .mockRejectedValueOnce(new HttpError("locked", { status: 409, message: "The stage is locked." }))
-      .mockResolvedValueOnce(undefined);
-    act(() => void notify.apiError(outage, { title: "Could not reorder", retry }));
-
-    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
-    await waitFor(() => expect(retry).toHaveBeenCalledTimes(1));
-    expect(screen.getAllByText("Could not reorder")).toHaveLength(1);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled());
-
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await screen.findByText("The stage is locked.");
-    await waitFor(() => expect(screen.getAllByText("Could not reorder")).toHaveLength(1));
-
-    act(() => notify.dismissFailures("Could not reorder"));
-    await waitFor(() => expect(screen.queryByText("Could not reorder")).toBeNull());
-
-    act(() => void notify.apiError(outage, { title: "Could not reorder", retry }));
-    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
-    await waitFor(() => expect(screen.queryByText("Could not reorder")).toBeNull());
-  });
-
-  it("pressing a toast over a modal leaves the modal open", async () => {
+  /** A toast over an open modal; returns the toast's close button. */
+  const overModal = async () => {
     render(
       <AdminKitProvider describeError={describeError}>
         <Toaster />
@@ -169,6 +144,7 @@ describe("notify", () => {
           <DialogContent>
             <DialogTitle>Edit</DialogTitle>
             <DialogDescription>Fields</DialogDescription>
+            <input aria-label="Name" />
           </DialogContent>
         </Dialog>
       </AdminKitProvider>
@@ -176,7 +152,26 @@ describe("notify", () => {
     // Radix listens for a press outside from the next task on.
     await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
     act(() => void notify.error("Could not upload"));
-    const close = (await card("Could not upload")).querySelector('[aria-label="Close"]')!;
+    return (await card("Could not upload")).querySelector<HTMLElement>('[aria-label="Close"]')!;
+  };
+
+  it("the keyboard goes to a toast over a modal, and Escape brings it back to the modal", async () => {
+    const close = await overModal();
+    const field = screen.getByRole("textbox", { name: "Name" });
+    act(() => field.focus());
+    fireEvent.keyDown(field, { key: "t", code: "KeyT", altKey: true });
+    act(() => close.focus());
+    expect(close).toHaveFocus();
+
+    fireEvent.keyDown(close, { key: "Escape", code: "Escape" });
+    expect(field).toHaveFocus();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.keyDown(field, { key: "Escape", code: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("pressing a toast over a modal leaves the modal open", async () => {
+    const close = await overModal();
     fireEvent.pointerDown(close, { button: 0, pointerType: "mouse" });
     fireEvent.click(close);
     await waitFor(() => expect(screen.queryByText("Could not upload")).toBeNull());

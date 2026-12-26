@@ -39,6 +39,7 @@ export const en = {
       "selectedOnOtherPages": "{count} selected on other pages",
       "selectAllMatching": "Select all {count}",
       "selectingAll": "Selecting all rows…",
+      "selectAllFailed": "Could not select all rows",
       "exportCurrent": "Export the current view as CSV",
       "compactRows": "Compact rows",
       "pageHotkeys": "Page shortcuts",

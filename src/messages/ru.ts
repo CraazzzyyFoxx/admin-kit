@@ -40,6 +40,7 @@ export const ru: typeof en = {
       "selectedOnOtherPages": "Выбрано на других страницах: {count}",
       "selectAllMatching": "Выбрать все: {count}",
       "selectingAll": "Выбираем все строки…",
+      "selectAllFailed": "Не удалось выбрать все строки",
       "exportCurrent": "Экспортировать текущий вид в CSV",
       "compactRows": "Компактные строки",
       "pageHotkeys": "Горячие клавиши страниц",
